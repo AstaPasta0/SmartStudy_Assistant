@@ -45,6 +45,7 @@ def _probe_hardware():
         "gpu_name": None,
         "compute_cap": None,
         "vram_gb": None,
+        "free_vram_gb": None,
         "cuda_verified": False,
         "warning": None,
     }
@@ -63,6 +64,11 @@ def _probe_hardware():
             x = torch.ones((4, 4), device="cuda", dtype=torch.float32)
             _ = (x @ x).sum().item()
             torch.cuda.synchronize()
+            try:
+                free_b, _ = torch.cuda.mem_get_info(0)
+                info["free_vram_gb"] = round(free_b / (1024 ** 3), 1)
+            except Exception:
+                info["free_vram_gb"] = info["vram_gb"]
             info["device"] = "cuda"
             info["cuda_verified"] = True
             return info
@@ -85,17 +91,30 @@ def _probe_hardware():
 
 
 def _resolve_vision_batch_size(hw_info: dict) -> int:
+    """
+    Auto-scales Vision batch size using BOTH total and currently free VRAM.
+    Prevents Windows WDDM Shared-GPU-Memory spillover (10x-20x slowdown) on 6-8 GB laptops
+    like RTX 4060 Laptop while keeping 12 GB+ GPUs (e.g. RTX 5070) at full batch=6.
+    """
     raw = os.getenv("VISION_BATCH_SIZE", "auto").strip().lower()
     if raw.isdigit():
         return max(1, min(8, int(raw)))
     if hw_info["device"] == "cuda":
         vram = hw_info.get("vram_gb") or 0.0
-        if vram >= 10.0:
-            return 6
+        free_vram = hw_info.get("free_vram_gb")
+        if free_vram is None:
+            free_vram = vram
+        if vram >= 10.5:
+            if free_vram >= 8.5:
+                return 6
+            if free_vram >= 6.5:
+                return 3
+            return 1
         if vram >= 7.5:
-            return 3
-        if vram >= 5.5:
-            return 2
+            # 8 GB GPUs (RTX 4060/3070 Laptop): Qwen3-VL-2B (~4.3 GB) + Windows (~1.2 GB)
+            # leaves ~2.2-2.5 GB headroom -> batch=2 when clean, batch=1 if VRAM is busy.
+            return 2 if free_vram >= 6.3 else 1
+        return 1
     return 1
 
 

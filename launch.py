@@ -45,33 +45,98 @@ def is_url_up(url: str, timeout: float = 1.0) -> bool:
         return False
 
 
+def find_nvidia_smi() -> str | None:
+    """Locates nvidia-smi even on Windows laptops where NVSMI is not added to PATH."""
+    found = shutil.which("nvidia-smi")
+    if found:
+        return found
+    if IS_WIN:
+        sys_root = Path(os.environ.get("SystemRoot", r"C:\Windows"))
+        prog_files = Path(os.environ.get("ProgramFiles", r"C:\Program Files"))
+        prog_w64 = Path(os.environ.get("ProgramW6432", r"C:\Program Files"))
+        candidates = [
+            sys_root / "System32" / "nvidia-smi.exe",
+            prog_files / "NVIDIA Corporation" / "NVSMI" / "nvidia-smi.exe",
+            prog_w64 / "NVIDIA Corporation" / "NVSMI" / "nvidia-smi.exe",
+        ]
+        for cand in candidates:
+            if cand.exists():
+                return str(cand)
+    return None
+
+
+def detect_windows_nvidia_adapter_name() -> str | None:
+    """Fallback WMI probe to catch NVIDIA GPUs whose drivers are missing/broken."""
+    if not IS_WIN:
+        return None
+    try:
+        res = subprocess.run(
+            [
+                "powershell", "-NoProfile", "-Command",
+                "(Get-CimInstance Win32_VideoController | Where-Object { $_.Name -match 'NVIDIA' } | Select-Object -First 1 -ExpandProperty Name)",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        name = (res.stdout or "").strip()
+        return name if name else None
+    except Exception:
+        return None
+
+
 def detect_nvidia_gpu_info():
-    """Returns dict(name, compute_cap, driver_cuda) or None if no NVIDIA GPU."""
+    """Returns dict(name, compute_cap, driver_cuda, vram_mb) or None if no working NVIDIA driver."""
     if IS_MAC:
         return None
-    nvsmi = shutil.which("nvidia-smi")
+    nvsmi = find_nvidia_smi()
     if not nvsmi:
+        adapter = detect_windows_nvidia_adapter_name()
+        if adapter:
+            print("\n============================================================")
+            print(f"  [Driver WARNING] Found '{adapter}', but nvidia-smi is missing!")
+            print("  Please install/update the official NVIDIA Driver so SmartStudy can use your GPU.")
+            print("============================================================\n")
         return None
     try:
         q = subprocess.run(
-            [nvsmi, "--query-gpu=name,compute_cap", "--format=csv,noheader"],
+            [nvsmi, "--query-gpu=name,compute_cap,memory.total", "--format=csv,noheader,nounits"],
             capture_output=True,
             text=True,
             timeout=5,
         )
         if q.returncode != 0 or not q.stdout.strip():
-            return None
+            # Fallback query without memory.total for very old drivers
+            q = subprocess.run(
+                [nvsmi, "--query-gpu=name,compute_cap", "--format=csv,noheader"],
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+            if q.returncode != 0 or not q.stdout.strip():
+                return None
         first_line = q.stdout.strip().splitlines()[0]
         parts = [p.strip() for p in first_line.split(",")]
         name = parts[0]
-        cc = float(parts[1]) if len(parts) > 1 else 0.0
+        cc = 0.0
+        if len(parts) > 1:
+            try:
+                cc = float(parts[1])
+            except ValueError:
+                cc = 0.0
+        vram_mb = 0
+        if len(parts) > 2:
+            try:
+                vram_mb = int(float(parts[2]))
+            except ValueError:
+                vram_mb = 0
 
         driver_cuda = 0.0
         full = subprocess.run([nvsmi], capture_output=True, text=True, timeout=5)
         m = re.search(r"CUDA Version:\s*(\d+\.\d+)", full.stdout or "")
         if m:
             driver_cuda = float(m.group(1))
-        return {"name": name, "compute_cap": cc, "driver_cuda": driver_cuda}
+        return {"name": name, "compute_cap": cc, "driver_cuda": driver_cuda, "vram_mb": vram_mb}
     except Exception:
         return None
 
@@ -80,12 +145,13 @@ def verify_torch_cuda_kernel(venv_py: Path) -> tuple[bool, str]:
     """Runs an actual CUDA matrix multiplication inside .venv to prove kernels match this GPU."""
     test_code = (
         "import torch; "
-        "assert torch.cuda.is_available(), 'CUDA unavailable in PyTorch'; "
+        "assert torch.cuda.is_available(), f'CUDA unavailable in PyTorch {torch.__version__}'; "
         "x = torch.ones((8, 8), device='cuda', dtype=torch.float32); "
         "y = (x @ x).sum().item(); "
         "torch.cuda.synchronize(); "
         "assert abs(y - 512.0) < 1e-3, f'Unexpected matmul result: {y}'; "
-        "print(f'{torch.__version__}|{torch.cuda.get_device_name(0)}')"
+        "free_b, total_b = torch.cuda.mem_get_info(0); "
+        "print(f'{torch.__version__}|{torch.cuda.get_device_name(0)}|{free_b/1024**3:.1f}/{total_b/1024**3:.1f} GB free')"
     )
     try:
         res = subprocess.run(
@@ -103,10 +169,15 @@ def verify_torch_cuda_kernel(venv_py: Path) -> tuple[bool, str]:
 
 
 def candidate_cuda_indices(gpu_info: dict) -> list[str]:
+    """
+    Returns ordered PyTorch CUDA wheel index URLs matched to GPU compute capability
+    AND NVIDIA driver CUDA ceiling (never wasting GBs on wheels newer than the driver).
+    """
     cc = gpu_info.get("compute_cap", 0.0)
     drv = gpu_info.get("driver_cuda", 0.0)
 
     if cc >= 10.0:
+        # RTX 50-series (Blackwell, sm_120+) requires CUDA 12.8+
         ordered = [
             (13.0, "https://download.pytorch.org/whl/cu130"),
             (12.8, "https://download.pytorch.org/whl/cu128"),
@@ -114,25 +185,33 @@ def candidate_cuda_indices(gpu_info: dict) -> list[str]:
             (13.4, "https://download.pytorch.org/whl/cu134"),
         ]
     else:
+        # RTX 40xx / 30xx / 20xx / GTX 16xx (including RTX 4060 Laptop sm_89)
         ordered = [
             (12.8, "https://download.pytorch.org/whl/cu128"),
+            (13.2, "https://download.pytorch.org/whl/cu132"),
+            (13.0, "https://download.pytorch.org/whl/cu130"),
             (12.6, "https://download.pytorch.org/whl/cu126"),
             (12.4, "https://download.pytorch.org/whl/cu124"),
-            (13.0, "https://download.pytorch.org/whl/cu130"),
+            (12.1, "https://download.pytorch.org/whl/cu121"),
+            (13.4, "https://download.pytorch.org/whl/cu134"),
+            (11.8, "https://download.pytorch.org/whl/cu118"),
         ]
 
     if drv > 0.0:
         compatible = [url for req, url in ordered if req <= drv + 0.01]
-        fallback = [url for req, url in ordered if req > drv + 0.01]
-        return compatible + fallback
+        if compatible:
+            return compatible
+        # Driver is older than every supported wheel (e.g. Blackwell on CUDA 12.6 driver)
+        return [url for _, url in ordered[:2]]
     return [url for _, url in ordered]
 
 
 def install_pytorch(venv_py: Path, gpu_info: dict | None, reinstall: bool = False):
     if gpu_info:
+        vram_note = f", {gpu_info['vram_mb'] / 1024:.1f} GB VRAM" if gpu_info.get("vram_mb") else ""
         print(
             f"  -> NVIDIA GPU detected: {gpu_info['name']} "
-            f"(Compute Capability {gpu_info['compute_cap']}, Driver CUDA {gpu_info['driver_cuda'] or 'unknown'})"
+            f"(CC {gpu_info['compute_cap']}, Driver CUDA {gpu_info['driver_cuda'] or 'unknown'}{vram_note})"
         )
         if reinstall:
             subprocess.run(
@@ -152,7 +231,7 @@ def install_pytorch(venv_py: Path, gpu_info: dict | None, reinstall: bool = Fals
                 if ok:
                     print(f"  -> [OK] Verified CUDA GPU execution: {detail}")
                     return
-                print(f"  -> Installed from {index_url}, but GPU kernel check failed. Trying next build...")
+                print(f"  -> Installed from {index_url}, but GPU kernel check failed ({detail[:140]}). Trying next...")
                 subprocess.run(
                     [str(venv_py), "-m", "pip", "uninstall", "-y", "torch", "torchvision"],
                     check=False,
@@ -160,7 +239,13 @@ def install_pytorch(venv_py: Path, gpu_info: dict | None, reinstall: bool = Fals
             except subprocess.CalledProcessError:
                 print(f"  -> Wheel unavailable on {index_url}, trying next...")
 
-        print("  -> [WARNING] Could not find a matching CUDA wheel; falling back to standard PyTorch.")
+        print("\n============================================================")
+        print("  [WARNING] Could not verify a matching CUDA PyTorch wheel!")
+        print(f"  Detected GPU: {gpu_info['name']} | Driver CUDA: {gpu_info.get('driver_cuda') or 'unknown'}")
+        print("  Fix: Update your NVIDIA Driver via the NVIDIA App (https://www.nvidia.com/drivers)")
+        print("       then run:  python launch.py --reinstall")
+        print("  Falling back to CPU PyTorch for now (use 'Fast' mode in the UI).")
+        print("============================================================\n")
         run([str(venv_py), "-m", "pip", "install", "torch", "torchvision"])
     elif IS_MAC:
         print("  -> macOS detected! Installing PyTorch with Apple Silicon MPS support...")
@@ -198,7 +283,35 @@ def terminate_tree(proc: subprocess.Popen):
             proc.kill()
 
 
+def warn_if_onedrive():
+    if IS_WIN and "onedrive" in str(ROOT).lower():
+        print("\n[Tip] SmartStudy is running inside a OneDrive-synced folder:")
+        print(f"      {ROOT}")
+        print("      OneDrive can slow down installs or lock SQLite files. For best speed,")
+        print("      move the project to a regular local folder like C:\\Projects\\SmartStudy_Assistant.\n")
+
+
+def run_gpu_diagnostics():
+    print("\n============================================================")
+    print("  SmartStudy Hardware & CUDA Diagnostics")
+    print("============================================================")
+    print(f"  Project Folder : {ROOT}")
+    print(f"  Python         : {sys.version.split()[0]} ({sys.executable})")
+    nvsmi = find_nvidia_smi()
+    print(f"  nvidia-smi     : {nvsmi or 'NOT FOUND'}")
+    gpu_info = detect_nvidia_gpu_info()
+    print(f"  Detected GPU   : {gpu_info or 'None (CPU/MPS)'}")
+    venv_py = VENV_DIR / ("Scripts/python.exe" if IS_WIN else "bin/python")
+    if venv_py.exists():
+        ok, detail = verify_torch_cuda_kernel(venv_py)
+        print(f"  .venv CUDA OK  : {ok} -> {detail}")
+    else:
+        print("  .venv Status   : Not created yet (run start.bat first)")
+    print("============================================================\n")
+
+
 def ensure_setup():
+    warn_if_onedrive()
     (ROOT / "data").mkdir(parents=True, exist_ok=True)
     env_file = ROOT / ".env"
     if not env_file.exists() and (ROOT / ".env.example").exists():
@@ -226,25 +339,33 @@ def ensure_setup():
         print("[3/3] Installing backend libraries...")
         run([str(venv_py), "-m", "pip", "install", "-r", str(REQ_FILE)])
         PY_MARKER.write_text(req_hash, encoding="utf-8")
-        print("[Setup] Backend environment is ready!\n")
-    else:
+
         if gpu_info:
             ok, detail = verify_torch_cuda_kernel(venv_py)
             if not ok:
-                print("\n============================================================")
-                print(f"  [GPU Fix] Detected {gpu_info['name']} (CC {gpu_info['compute_cap']})")
-                print("  Current PyTorch CUDA kernels do not support this GPU.")
-                print("  Automatically installing a compatible CUDA PyTorch build...")
-                print("============================================================")
+                print("[GPU Repair] Re-locking CUDA PyTorch build after library sync...")
                 install_pytorch(venv_py, gpu_info, reinstall=True)
             else:
                 print(f"[Hardware] GPU Verified Ready: {detail}")
-
+        print("[Setup] Backend environment is ready!\n")
+    else:
         if saved_py_hash != req_hash:
             print("[Setup] requirements.txt updated — syncing Python dependencies...")
             run([str(venv_py), "-m", "pip", "install", "-r", str(REQ_FILE)])
             PY_MARKER.write_text(req_hash, encoding="utf-8")
             print("[Setup] Python dependencies synced!\n")
+
+        if gpu_info:
+            ok, detail = verify_torch_cuda_kernel(venv_py)
+            if not ok:
+                print("\n============================================================")
+                print(f"  [GPU Auto-Fix] Detected {gpu_info['name']} (CC {gpu_info['compute_cap']})")
+                print(f"  Current .venv PyTorch cannot run CUDA ({detail[:120]}).")
+                print("  Automatically installing a matching CUDA PyTorch build...")
+                print("============================================================")
+                install_pytorch(venv_py, gpu_info, reinstall=True)
+            else:
+                print(f"[Hardware] GPU Verified Ready: {detail}")
 
     npm_bin = shutil.which("npm.cmd" if IS_WIN else "npm")
     if PKG_FILE.exists():
@@ -272,6 +393,10 @@ def check_python_version():
 
 def main():
     check_python_version()
+    if "--check-gpu" in sys.argv:
+        run_gpu_diagnostics()
+        return
+
     # If SmartStudy is already running (e.g., user double-clicked start.bat twice), just open the browser!
     if is_url_up(BACKEND_HEALTH_URL, timeout=1.0) and is_url_up(FRONTEND_URL, timeout=1.0):
         print("[SmartStudy] Already running! Opening browser at http://localhost:5173 ...")

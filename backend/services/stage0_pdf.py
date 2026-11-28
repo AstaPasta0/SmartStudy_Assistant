@@ -504,9 +504,22 @@ def _process_single_lecture(notebook_id: str, lecture_id: str, mode: str = "full
 
                 t_b = time.time()
                 imgs = [_render_page_capped(doc[p_idx], max_px=max_img_px) for p_idx, _, _ in batch]
-                vision_outputs = models.generate_vision_batch(
-                    imgs, prompt_str, max_new_tokens=max_toks
-                )
+                try:
+                    vision_outputs = models.generate_vision_batch(
+                        imgs, prompt_str, max_new_tokens=max_toks
+                    )
+                except RuntimeError as oom_exc:
+                    if len(imgs) > 1 and "out of memory" in str(oom_exc).lower():
+                        print(f"  [Stage 0 VRAM Guard] Batch({len(imgs)}) hit GPU memory limit — retrying 1 slide at a time...")
+                        models.clear_cuda_cache()
+                        vision_outputs = []
+                        for single_img in imgs:
+                            vision_outputs.extend(
+                                models.generate_vision_batch([single_img], prompt_str, max_new_tokens=max_toks)
+                            )
+                            models.clear_cuda_cache()
+                    else:
+                        raise
 
                 for (p_idx, reason, base_text), vision_md in zip(batch, vision_outputs):
                     if merge_with_fast_md:
@@ -521,6 +534,8 @@ def _process_single_lecture(notebook_id: str, lecture_id: str, mode: str = "full
                     lecture.processed_pages = len(page_results)
 
                 db.commit()
+                if DEVICE == "cuda" and batch_size <= 2:
+                    models.clear_cuda_cache()
                 print(
                     f"  [Stage 0 Phase 2] {lecture.file_name} {group_label} slides [{page_nums_str}] -> "
                     f"batch({len(batch)}) in {time.time() - t_b:.2f}s"
