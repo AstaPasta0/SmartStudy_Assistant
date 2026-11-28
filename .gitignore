@@ -1,0 +1,32 @@
+# Python virtual environments & caches
+backend/.venv/
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Frontend dependencies & build outputs
+frontend/node_modules/
+frontend/dist/
+
+# Local runtime storage, SQLite WAL files, uploaded PDFs, slide caches & secrets
+data/
+.cache/
+.env
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3
+
+# Downloaded patch zips & large model binaries
+*.zip
+backend/adapters/**/*.safetensors
+backend/adapters/**/*.bin
+*.pt
+*.pth
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
