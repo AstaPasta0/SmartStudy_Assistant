@@ -54,7 +54,7 @@ SmartStudy_Assistant/
 ├── start.bat / launch.py          # 1-click cross-platform setup, GPU self-heal & launcher
 ├── sync.bat / git_sync.py         # Safe GitHub pull/push/branch/backup helper
 ├── .env.example                   # Config template (copied to .env automatically)
-├── TEAM_WORKFLOW.md               # Step-by-step Git collaboration guide
+├── TEAM_WORKFLOW.md               # Protected-main PR workflow & safe syncing guide
 ├── backend/
 │   ├── main.py                    # FastAPI app, startup recovery & /api/health
 │   ├── requirements.txt           # Python dependencies (auto-synced by launch.py)
@@ -83,14 +83,17 @@ SmartStudy_Assistant/
 
 ## 4. Verification & Automated Testing
 
-Before pushing any change to GitHub, run the automated test suite from the project root:
+Before opening a Pull Request or pushing changes, run the verification checks from the project root:
 
 ```powershell
 # Fast ~2-second verification (hardware probe, router, BKT/FSRS math, JSON recovery, API, TypeScript)
 .\backend\.venv\Scripts\python.exe backend\stress_test.py --quick
 
-# Full 10-point GPU + AI end-to-end stress test (includes Batched Vision, Pause/Cancel, Fast->+Vision, RAG & MCQs)
+# Full 10-point GPU + AI end-to-end stress test (Batched Vision, Pause/Cancel, Fast->+Vision, RAG & MCQs)
 .\backend\.venv\Scripts\python.exe backend\stress_test.py
+
+# Production frontend TypeScript + Vite build check
+npm --prefix frontend run build
 ```
 
 *(macOS / Linux: replace `.\backend\.venv\Scripts\python.exe` with `./backend/.venv/bin/python`.)*
@@ -99,14 +102,13 @@ Before pushing any change to GitHub, run the automated test suite from the proje
 
 ## 5. How to Continue Development (Next Milestones)
 
-The codebase is modularized so teammates can upgrade stages independently without breaking each other:
+`main` is protected by a Pull Request ruleset (`protect-main`) so every milestone stays cleanly reviewable. Create a feature branch via **`sync.bat`** (Windows) or **`python3 git_sync.py`** (macOS / Linux) and see [`TEAM_WORKFLOW.md`](TEAM_WORKFLOW.md):
 
 1. **Fine-Tune Stage 0 Vision LoRA (`feat/stage0-vision-lora`):** Train a QLoRA adapter on `AI2D` / `ChartQA` for sharper diagram & chart extraction, then drop the adapter folder into `backend/adapters/stage0_vision_lora/`. `ModelManager` automatically detects `adapter_config.json` and hot-swaps it on startup.
 2. **Fine-Tune Stage 2 Quiz LoRA (`feat/stage2-quiz-lora`):** Train a QLoRA adapter on `SciQ` / `RACE` for tougher exam distractors, and drop it into `backend/adapters/stage2_quiz_lora/`.
 3. **Evaluate Stage 1 RAG (`feat/stage1-eval`):** Benchmark Retrieval Recall@5 and tune `RERANK_THRESHOLD` in `.env` against real university slides.
-4. **Upgrade Storage or Inference Backend:**
+4. **Upgrade Storage or Frontend:**
    - **Database:** Change `DATABASE_URL` in `.env` from SQLite to `postgresql://user:pass@host/db` (SQLAlchemy handles the rest).
-   - **Frontend Features:** Add slide annotation/highlighting tools inside `frontend/src/components/PdfViewerPanel.tsx`, cross-subject exam calendars, or dark mode.
+   - **UI Extensions:** Add slide annotation/highlighting tools inside `frontend/src/components/PdfViewerPanel.tsx`, cross-subject exam calendars, or dark mode.
 
-### Safe Team Syncing (No Lost Progress)
-Run **`sync.bat`** (Windows) or **`python3 git_sync.py`** (Mac/Linux), or see [`TEAM_WORKFLOW.md`](TEAM_WORKFLOW.md). Your uploaded PDFs, SQLite database (`data/`), and local `.env` are permanently excluded by `.gitignore` and are **never** overwritten by Git pulls.
+> Your uploaded PDFs, SQLite database (`data/`), and local `.env` are permanently excluded by `.gitignore` and are **never** overwritten by Git pulls.

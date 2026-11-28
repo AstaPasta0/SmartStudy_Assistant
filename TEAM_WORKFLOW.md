@@ -1,34 +1,38 @@
 # SmartStudy Safe Team GitHub Workflow
 
-Repository: `https://github.com/AstaPasta0/SmartStudy_Assistant.git`
+Repository: `https://github.com/AstaPasta0/SmartStudy_Assistant`
 
-## 1. Can Syncing Delete Your Progress? (Safety Guarantees)
-- **Your uploaded PDFs, chats, quizzes, and SQLite database (`data/`) & `.env`:** Protected by `.gitignore`. `git pull` and `git push` **never touch or delete them**.
-- **Your uncommitted code edits:** Before running `Pull`, `sync.bat` (`git_sync.py`) automatically saves a timestamped safety backup (`smartstudy-backup-pre-pull-...`) in Git stash.
-  - If pulling hits a conflict, the rebase aborts cleanly and restores your edits automatically — you never get stuck in detached HEAD.
-  - If re-applying your edits overlaps with a teammate's file, your untouched original backup stays safely preserved and can be restored anytime via **`sync.bat` -> Option 5 (Recover / Restore a Safety Backup)**.
-- **Accidental file deletions:** If you try to push a commit that deletes tracked files, `git_sync.py` stops, lists the deleted files, and requires you to type `YES` before committing.
+> **Branch Protection Active:** The `main` branch is protected by a GitHub Ruleset (`protect-main`) so it always stays stable and demo-ready. Collaborators push their changes on a **feature branch** and open a **Pull Request** into `main` for review.
 
 ---
 
-## 2. For Teammates: Clone, Pull & Contribute
+## 1. Can Syncing Delete Your Progress? (Safety Guarantees)
+- **Your uploaded PDFs, chats, quizzes, SQLite database (`data/`), and `.env`:** Permanently excluded by `.gitignore`. `git pull` and `git push` **never touch or overwrite them**.
+- **Your uncommitted code edits:** Before running `Pull`, `sync.bat` (`git_sync.py`) automatically saves a timestamped safety backup (`smartstudy-backup-pre-pull-...`) in Git stash.
+  - If pulling hits a conflict, the rebase aborts cleanly and restores your edits automatically — you never get stuck in a broken Git state.
+  - If re-applying your edits overlaps with a teammate's change, your original backup stays safely preserved and can be restored anytime via **`sync.bat` -> Option 5 (Recover / Restore a Safety Backup)**.
+- **Accidental file deletions:** If a commit would delete tracked files, `git_sync.py` stops, lists every file, and requires typing `YES` before committing.
+
+---
+
+## 2. For Teammates: Clone, Pull & Open a Pull Request
 1. **First-time setup:**
    ```bash
    git clone https://github.com/AstaPasta0/SmartStudy_Assistant.git
    cd SmartStudy_Assistant
    ```
-   Launch with **`start.bat`** (Windows) or **`python3 launch.py`** (Mac/Linux).
-2. **Pull latest updates before working:**
-   - Double-click **`sync.bat`** (Windows) or run **`python3 git_sync.py`** (Mac/Linux) -> **Option 1 (Pull latest updates)**.
-   - Next time you launch **`start.bat`**, any new Python or Node packages install automatically.
-3. **Contribute safely via a feature branch:**
-   - Pick **Option 3 (Create or Switch Feature Branch)**, e.g. `feat/stage0-lora` or `feat/ui-polish`.
-   - Pick **Option 2 (Verify, Commit & Push)** when ready, then open a Pull Request into `main` on GitHub.
+   Launch with **`start.bat`** (Windows) or **`python3 launch.py`** (macOS / Linux).
+2. **Pull latest updates before starting work:**
+   - Double-click **`sync.bat`** (Windows) or run **`python3 git_sync.py`** (macOS / Linux) -> **Option 1 (Pull latest updates)**.
+   - Next time you open **`start.bat`**, any newly added Python or Node dependencies install automatically.
+3. **Create a feature branch & push for review (required by `protect-main`):**
+   - Pick **Option 3 (Create or Switch Feature Branch)** — e.g., `feat/stage0-lora`, `feat/stage2-lora`, or `feat/ui-polish` *(even if you forget and stay on `main`, Option 2 will remind you and let you branch off before committing)*.
+   - Pick **Option 2 (Verify, Commit & Push)** when ready. It runs the fast backend + TypeScript check, pushes your branch, and prints a direct GitHub link to open your **Pull Request** into `main`.
 
 ---
 
 ## 3. For the Lead Maintainer (`AstaPasta0`)
-Push using standard Git commands or the guarded 1-line CLI:
+As repository admin (bypassing `protect-main` if enabled), you can push directly to `main` via standard Git or the guarded 1-line CLI:
 
 ```powershell
 # Standard Git flow (after running stress_test.py --quick)
@@ -50,4 +54,4 @@ python git_sync.py push "Describe your update"
 - **Stage 3 (BKT + FSRS Math):** `backend/services/stage3_math.py`
 - **Frontend UI:** `frontend/src/pages/` and `frontend/src/components/`
 
-> **Never committed (auto-blocked by `.gitignore`):** `backend/.venv/`, `frontend/node_modules/`, `data/`, `.cache/`, `.env`, `*.zip`, and `.safetensors`/`.pt` weights.
+> **Never committed (auto-blocked by `.gitignore`):** `backend/.venv/`, `frontend/node_modules/`, `frontend/dist/`, `data/`, `.cache/`, `.env`, `*.zip`, and `.safetensors`/`.pt` weights.

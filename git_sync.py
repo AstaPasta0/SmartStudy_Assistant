@@ -1,15 +1,14 @@
 """
 SmartStudy — Safe Team GitHub Sync Helper (Windows, Mac & Linux)
 ================================================================
-Designed so nobody can accidentally lose work or get stuck in broken Git states:
+Designed so nobody can accidentally lose work or get stuck on protected `main`:
   - Never touches your local data/ (PDFs, SQLite DB) or .env (protected by .gitignore).
   - Automatically creates a timestamped safety backup BEFORE pulling if you have local edits.
-  - Only pops/restores edits if pull succeeds cleanly; if a conflict occurs, your backup
-    stays safely stored in Git and can be restored anytime via Option 5 (Recover Backup).
-  - Checks whether a remote branch exists before rebasing (first push on new branches works cleanly).
-  - Warns and asks explicit confirmation if a push would delete tracked files.
-  - Verifies Git user.name / user.email, blocks huge binaries (>25 MB) & forbidden files,
-    and runs the fast backend + TypeScript check before pushing.
+  - Aborts cleanly on pull conflicts and preserves backups (restorable via Option 5).
+  - Aware of the `protect-main` branch ruleset: prompts teammates on `main` to branch off
+    before committing and prints the direct GitHub Pull Request link after pushing.
+  - Warns and requires typing YES before committing tracked file deletions.
+  - Blocks huge binaries (>25 MB) & forbidden files, and runs `stress_test.py --quick`.
 
 Usage:
   Interactive menu:   sync.bat  (Windows)  |  python3 git_sync.py  (Mac/Linux)
@@ -21,7 +20,6 @@ from __future__ import annotations
 
 import os
 import sys
-import time
 import shutil
 import subprocess
 from datetime import datetime
@@ -30,8 +28,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 IS_WIN = os.name == "nt"
 DEFAULT_REPO_URL = "https://github.com/AstaPasta0/SmartStudy_Assistant.git"
+REPO_WEB_URL = "https://github.com/AstaPasta0/SmartStudy_Assistant"
 
-FORBIDDEN_PREFIXES = ("backend/.venv/", ".venv/", "frontend/node_modules/", "data/", ".cache/")
+FORBIDDEN_PREFIXES = ("backend/.venv/", ".venv/", "frontend/node_modules/", "frontend/dist/", "data/", ".cache/")
 FORBIDDEN_SUFFIXES = (".zip", ".db", ".db-wal", ".db-shm", ".sqlite3", ".safetensors", ".pt", ".pth")
 
 
@@ -87,10 +86,6 @@ def ensure_git_identity() -> bool:
 
 
 def create_safety_backup(label: str) -> str | None:
-    """
-    Saves all local modified + untracked tracked-eligible files into a named Git stash entry
-    WITHOUT discarding them until needed, returning the stash label if anything was backed up.
-    """
     dirty = run_git(["status", "--porcelain"], check=False, capture=True).stdout.strip()
     if not dirty:
         return None
@@ -112,7 +107,6 @@ def find_stash_ref_by_tag(tag: str) -> str | None:
 
 
 def run_prepush_safety_checks(skip_tests: bool = False) -> bool:
-    """Blocks huge binaries, ignored secrets, or broken code from ever reaching GitHub."""
     if is_rebase_or_merge_in_progress():
         print("\n[BLOCKED] A Git merge or rebase is still unfinished.")
         print("  Fix any conflict markers, or run 'git rebase --abort' / Option 5 to recover safely.")
@@ -125,7 +119,7 @@ def run_prepush_safety_checks(skip_tests: bool = False) -> bool:
             continue
         status_code = line[:2]
         if "D" in status_code:
-            continue  # deleted files don't exist on disk to size-check
+            continue
         rel = line[3:].strip().strip('"').replace("\\", "/")
         if " -> " in rel:
             rel = rel.split(" -> ", 1)[1].strip().strip('"')
@@ -163,14 +157,19 @@ def do_pull() -> bool:
         return False
 
     branch = current_branch()
-    if not remote_branch_exists(branch):
+    target_remote_branch = branch if remote_branch_exists(branch) else ("main" if remote_branch_exists("main") else "")
+    if not target_remote_branch:
         print(f"[Info] Remote branch 'origin/{branch}' does not exist yet — nothing to pull.")
         return True
 
-    print(f"\n[Pull] Fetching latest updates on '{branch}'...")
+    if target_remote_branch != branch:
+        print(f"\n[Pull] Branch '{branch}' isn't on GitHub yet — syncing latest updates from 'origin/main'...")
+    else:
+        print(f"\n[Pull] Fetching latest updates from 'origin/{branch}'...")
+
     backup_tag = create_safety_backup("pre-pull")
 
-    pull_res = run_git(["pull", "--rebase", "origin", branch], check=False, capture=True)
+    pull_res = run_git(["pull", "--rebase", "origin", target_remote_branch], check=False, capture=True)
     if pull_res.returncode != 0:
         print("\n[!] Pull hit a conflict with teammate changes. Aborting rebase cleanly so nothing breaks...")
         run_git(["rebase", "--abort"], check=False)
@@ -184,7 +183,6 @@ def do_pull() -> bool:
             print(f"  Details: {pull_res.stderr.strip()[:300]}")
         return False
 
-    # Pull succeeded cleanly! Now apply backup (NOT pop, so if a conflict happens, backup is STILL preserved!)
     if backup_tag:
         ref = find_stash_ref_by_tag(backup_tag)
         if ref:
@@ -215,17 +213,36 @@ def do_push(cli_message: str | None = None, auto_confirm: bool = False) -> bool:
     if not run_prepush_safety_checks():
         return False
 
+    branch = current_branch()
+
+    # Protect teammates from accidentally committing directly to protected `main` in interactive mode
+    if branch == "main" and cli_message is None and not auto_confirm:
+        print("\n[Branch Notice] You are currently on 'main' (protected by GitHub ruleset).")
+        print("  - Teammates: type a new feature branch name (e.g. feat/stage0-lora) to push for a Pull Request.")
+        print("  - Repo Admin: press Enter to push directly to 'main'.")
+        new_branch = input("Feature branch name (or Enter for main): ").strip()
+        if new_branch:
+            exists = run_git(["rev-parse", "--verify", new_branch], check=False, capture=True)
+            if exists.returncode == 0:
+                run_git(["checkout", new_branch])
+            else:
+                run_git(["checkout", "-b", new_branch])
+            branch = current_branch()
+            print(f"  [OK] Switched to '{branch}' — your edits came with you cleanly.")
+
     status_out = run_git(["status", "--porcelain"], check=False, capture=True).stdout or ""
     changed_lines = [ln for ln in status_out.splitlines() if ln.strip()]
 
-    branch = current_branch()
     if not changed_lines:
         print(f"\nNothing new to commit. Pushing any unpushed commits on '{branch}'...")
         res = run_git(["push", "-u", "origin", branch], check=False)
+        if res.returncode == 0 and branch != "main":
+            print(f"\n[Next Step] Open your Pull Request on GitHub:")
+            print(f"  {REPO_WEB_URL}/compare/main...{branch}?expand=1")
         return res.returncode == 0
 
     deleted_files = [ln[3:].strip() for ln in changed_lines if "D" in ln[:2]]
-    print(f"\n--- Changes Ready to Commit ({len(changed_lines)} file(s)) ---")
+    print(f"\n--- Changes Ready to Commit ({len(changed_lines)} file(s)) on '{branch}' ---")
     run_git(["status", "-s"])
 
     if deleted_files and not auto_confirm:
@@ -245,7 +262,6 @@ def do_push(cli_message: str | None = None, auto_confirm: bool = False) -> bool:
     run_git(["add", "."])
     run_git(["commit", "-m", msg])
 
-    # Only pull/rebase if the remote branch already exists (prevents errors on brand-new branches)
     if remote_branch_exists(branch):
         print(f"\n[Sync] Checking for newer commits on 'origin/{branch}' before pushing...")
         rebase_res = run_git(["pull", "--rebase", "origin", branch], check=False, capture=True)
@@ -253,16 +269,24 @@ def do_push(cli_message: str | None = None, auto_confirm: bool = False) -> bool:
             print("\n[!] Remote has conflicting changes on the same file(s). Aborting rebase safely.")
             run_git(["rebase", "--abort"], check=False)
             print("  [Safe] Your commit is still safely saved locally on your machine — nothing was lost.")
-            print("  Run 'git pull' or switch to a feature branch (Option 3) to push without overwriting.")
+            print("  Switch to a feature branch (Option 3) to push safely without overwriting.")
             return False
 
     print(f"[Push] Pushing '{branch}' to GitHub...")
     push_res = run_git(["push", "-u", "origin", branch], check=False)
     if push_res.returncode != 0:
-        print("[!] Push failed. Check your internet connection or GitHub login (your local commit is safe).")
+        print("\n[!] Push failed (your local commit is 100% safe).")
+        if branch == "main":
+            print("  If GitHub rejected this because 'main' is protected, use Option 3 to create a")
+            print("  feature branch and push from there to open a Pull Request.")
+        else:
+            print("  Check your internet connection or GitHub authentication and try again.")
         return False
 
-    print("[OK] Safely pushed to GitHub!")
+    print(f"[OK] Safely pushed '{branch}' to GitHub!")
+    if branch != "main":
+        print(f"\n[Next Step] Open a Pull Request into 'main' here:")
+        print(f"  {REPO_WEB_URL}/compare/main...{branch}?expand=1")
     return True
 
 
@@ -284,7 +308,6 @@ def do_branch():
 
 
 def do_recover_backup():
-    """Lets any teammate list and restore automatic SmartStudy safety backups without knowing Git."""
     res = run_git(["stash", "list"], check=False, capture=True)
     entries = [ln for ln in (res.stdout or "").splitlines() if ln.strip()]
     if not entries:
@@ -335,7 +358,7 @@ def main():
         print("============================================================")
         print("  1. Pull latest updates from GitHub (auto-backs up local edits)")
         print("  2. Verify, Commit & Push changes to GitHub")
-        print("  3. Create or Switch Feature Branch (recommended for teammates)")
+        print("  3. Create or Switch Feature Branch (required for PRs into main)")
         print("  4. Run Fast Pre-Push Check (Backend + TypeScript)")
         print("  5. Recover / Restore a Safety Backup")
         print("  6. Show Git Status")
