@@ -262,7 +262,16 @@ def ensure_setup():
     return venv_py, npm_bin
 
 
+def check_python_version():
+    if sys.version_info < (3, 10):
+        ver = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
+        print(f"[ERROR] SmartStudy requires Python 3.10+ (3.11+ recommended). Found Python {ver}.")
+        print("        Install Python 3.11+ from https://www.python.org/downloads/ and try again.")
+        sys.exit(1)
+
+
 def main():
+    check_python_version()
     # If SmartStudy is already running (e.g., user double-clicked start.bat twice), just open the browser!
     if is_url_up(BACKEND_HEALTH_URL, timeout=1.0) and is_url_up(FRONTEND_URL, timeout=1.0):
         print("[SmartStudy] Already running! Opening browser at http://localhost:5173 ...")

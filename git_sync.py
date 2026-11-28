@@ -339,7 +339,9 @@ def main():
         print("[ERROR] Git is not installed or not in PATH.")
         sys.exit(1)
     if not (ROOT / ".git").exists():
-        print("[!] This folder is not a Git repository yet. Run 'git init' first (see README.md).")
+        print("[!] This folder was downloaded as a ZIP (not cloned with Git).")
+        print("    SmartStudy runs normally via start.bat, but sync.bat only works on a Git clone.")
+        print("    To pull/push updates with the team, follow Option B (Git Clone) in README.md.")
         sys.exit(1)
 
     if len(sys.argv) >= 2:

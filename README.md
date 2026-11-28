@@ -4,35 +4,60 @@ A local-first, 100% open-source, NotebookLM-style AI study platform built with a
 
 ---
 
-## 1. Quick Start (Run on Any Device in 1 Click)
+## 1. Quick Start (Choose How You Want to Get It)
 
-**Prerequisites:** [Python 3.11+](https://www.python.org/downloads/), [Node.js 18+](https://nodejs.org/), and [Git](https://git-scm.com/).
+**Prerequisites:** [Python 3.11+](https://www.python.org/downloads/) *(on Windows, check **"Add python.exe to PATH"** during install)* and [Node.js 18+ (LTS)](https://nodejs.org/).
 
-```bash
-git clone https://github.com/AstaPasta0/SmartStudy_Assistant.git
-cd SmartStudy_Assistant
-```
+### Option A — Download ZIP (Easiest: Just Run & Test, No Git Needed)
+Best if you just want to try SmartStudy or demo it quickly without using Git commands:
 
-- **Windows:** Double-click **`start.bat`**
-- **macOS / Linux:** Run **`python3 launch.py`**
+1. On this GitHub page, click the green **`<> Code`** button at the top right, then click **Download ZIP** *(or grab the latest ZIP from **Releases** on the right sidebar)*.
+2. Move the downloaded `.zip` file into **any folder you want** — for example `D:\Projects\` or a dedicated `SmartStudy` folder on your Desktop *(so it doesn't clutter your Downloads folder)*.
+3. Right-click the `.zip` file → **Extract All...** → open the extracted `SmartStudy_Assistant` folder.
+4. Launch SmartStudy:
+   - **Windows:** Double-click **`start.bat`**
+   - **macOS / Linux:** Open Terminal inside the extracted folder and run **`python3 launch.py`**
 
-### What Happens Automatically on First Run
-1. Creates an isolated virtual environment inside `backend/.venv/`.
-2. Detects your hardware automatically:
-   - **NVIDIA GPU (RTX 50-series `sm_120`, RTX 20/30/40):** Queries GPU compute capability & driver CUDA version, installs the matching PyTorch CUDA build, runs a live GPU kernel self-test, and auto-scales Vision batch size by VRAM.
+> **Windows SmartScreen / "Publisher Could Not Be Verified" Popup?**
+> Windows automatically tags files extracted from a browser-downloaded `.zip`. Click **More info → Run anyway** (or right-click `start.bat` → **Properties** → check **Unblock** → **OK**). You will only see this once.
+
+---
+
+### Option B — Clone with Git (Recommended for Teammates & Contributors)
+Best if you are on the team and want to pull future updates with 1 click (`sync.bat`) or contribute code via Pull Requests. Requires [Git](https://git-scm.com/).
+
+1. **First, choose or create a dedicated folder** so `git clone` doesn't drop the project loosely into your user home directory (for example, `C:\Projects` or `D:\Projects`).
+2. Open PowerShell / Terminal, move into that folder, and clone the repo:
+   ```bash
+   mkdir C:\Projects
+   cd C:\Projects
+   git clone https://github.com/AstaPasta0/SmartStudy_Assistant.git
+   cd SmartStudy_Assistant
+   ```
+   *(macOS / Linux example: `mkdir -p ~/Projects && cd ~/Projects && git clone https://github.com/AstaPasta0/SmartStudy_Assistant.git && cd SmartStudy_Assistant`)*
+3. Launch SmartStudy:
+   - **Windows:** Double-click **`start.bat`**
+   - **macOS / Linux:** Run **`python3 launch.py`**
+
+---
+
+### What `start.bat` / `launch.py` Does Automatically
+1. Creates a self-contained virtual environment inside `backend/.venv/` (never pollutes your global Python).
+2. Auto-detects your hardware:
+   - **NVIDIA GPU (RTX 50-series `sm_120`, RTX 20/30/40):** Checks compute capability & driver CUDA version, installs the matching PyTorch CUDA build, runs a live GPU kernel self-test, and scales Vision batch size by VRAM.
    - **Apple Silicon Mac (M1/M2/M3/M4):** Installs PyTorch with Metal (`MPS`) acceleration and safe op fallback.
    - **CPU-Only Laptops:** Installs standard PyTorch cleanly (use the **⚡ Fast** button in the UI or set `VISION_MODE=off` in `.env` for instant text-only indexing).
-3. Installs Python (`backend/requirements.txt`) and Frontend (`frontend/package.json`) packages — and auto-syncs whenever teammates add new dependencies.
-4. Boots FastAPI (`http://127.0.0.1:8000`) + Vite (`http://localhost:5173`) and opens the app in your browser.
-5. Clicking **Shut Down** in the top bar (or closing all SmartStudy browser tabs) cleanly stops both servers and closes the terminal window.
+3. Installs Python (`backend/requirements.txt`) and Frontend (`frontend/package.json`) packages — and auto-syncs whenever new packages are added later.
+4. Starts FastAPI (`http://127.0.0.1:8000`) + Vite (`http://localhost:5173`) and opens the app in your browser.
+5. Click **Shut Down** in the top bar (or simply close all SmartStudy browser tabs) to stop both servers and close the terminal window cleanly.
 
-> **First-Run Model Download:** The first time you run Vision analysis or Chat, Hugging Face downloads `Qwen/Qwen3-VL-2B-Instruct` (~4.26 GB), `BAAI/bge-small-en-v1.5` (~133 MB), and `cross-encoder/ms-marco-MiniLM-L-6-v2` (~91 MB) **once** into your local cache. Every run after that starts in ~1 second.
+> **First-Run Model Download:** The first time you analyze a diagram or chat, Hugging Face downloads `Qwen/Qwen3-VL-2B-Instruct` (~4.26 GB), `BAAI/bge-small-en-v1.5` (~133 MB), and `cross-encoder/ms-marco-MiniLM-L-6-v2` (~91 MB) **once** into your local cache. Every launch after that starts in ~1 second.
 
 ---
 
 ## 2. What Is Included in the `v0.1` Visual Prototype
 
-- **Visual Notebook Library & Locked 3-Column Workspace:** Manage isolated course notebooks, switch smoothly between **Grounded Chat** and the built-in **IDM-Proof Slide Viewer** (Linear Scroll + Single Page toggle, 50%–300% zoom, `Ctrl+Wheel`, **Expand Center**, and **Fullscreen**), and keep all panels independently scrollable.
+- **Visual Notebook Library & Locked 3-Column Workspace:** Manage isolated course notebooks, switch smoothly between **Grounded Chat** and the built-in **IDM-Proof Slide Viewer** (Linear Scroll + Single Page toggle, 50%–300% zoom, `Ctrl+Wheel`, **Expand Center**, and **Fullscreen**), with every panel scrolling independently.
 - **On-Demand Multi-PDF Queue (`Fast` + `+Vision` Later):** Upload multiple PDFs without auto-processing; choose **⚡ Fast** (<1s text indexing with a **`+Vision (N)`** upgrade button kept available for skipped diagram slides) or full **Analyze**, with **Pause / Resume / Cancel** controls.
 - **Priority GPU Concurrency:** Interactive **Chat Q&A** and **Quiz / Flashcard Generation** automatically preempt background PDF Vision batches so you can study already-indexed lectures while another PDF analyzes.
 
@@ -41,7 +66,7 @@ cd SmartStudy_Assistant
 | Stage | Module | Models & Tools | Responsibility |
 | :--- | :--- | :--- | :--- |
 | **Stage 0: Smart PDF Router** | `backend/services/stage0_pdf.py` | `pymupdf4llm` + Logo/Banner Filter + Batched `Qwen/Qwen3-VL-2B-Instruct` | Extracts digital text in milliseconds; batches visual figures & scans on GPU; supports Pause/Resume/Cancel and `Fast -> +Vision` upgrades. |
-| **Stage 1: Smarter RAG** | `backend/services/stage1_rag.py` | `BAAI/bge-small-en-v1.5` (`FAISS`) + `BM25` + `cross-encoder/ms-marco-MiniLM-L-6-v2` + `Qwen3-VL-2B` | Hybrid search + Cross-Encoder Anti-Hallucination Gate + direct slide-targeted Q&A (`Explain Slide N`) + clickable citations jumping to the exact slide. |
+| **Stage 1: Smarter RAG** | `backend/services/stage1_rag.py` | `BAAI/bge-small-en-v1.5` (`FAISS`) + `BM25` + `cross-encoder/ms-marco-MiniLM-L-6-v2` + `Qwen3-VL-2B` | Hybrid search + Cross-Encoder Anti-Hallucination Gate + direct slide-targeted Q&A (`Explain Slide N`) + clickable citations jumping straight to the slide. |
 | **Stage 2: Study Generator** | `backend/services/stage2_quiz.py` | Shared `Qwen/Qwen3-VL-2B-Instruct` + semantic dedup & distractor filters | Single-pass 4-option MCQ + Flashcard generator with explanations and truncated-JSON recovery. |
 | **Stage 3: Mastery & Plan** | `backend/services/stage3_math.py` | Bayesian Knowledge Tracing (BKT) + `py-fsrs` (FSRS-6) + Exam Countdown | Tracks weak topics (<60%), memory decay, and daily study priorities per notebook. |
 
@@ -52,7 +77,7 @@ cd SmartStudy_Assistant
 ```text
 SmartStudy_Assistant/
 ├── start.bat / launch.py          # 1-click cross-platform setup, GPU self-heal & launcher
-├── sync.bat / git_sync.py         # Safe GitHub pull/push/branch/backup helper
+├── sync.bat / git_sync.py         # Safe GitHub pull/push/branch/backup helper (for Git clones)
 ├── .env.example                   # Config template (copied to .env automatically)
 ├── TEAM_WORKFLOW.md               # Protected-main PR workflow & safe syncing guide
 ├── backend/
