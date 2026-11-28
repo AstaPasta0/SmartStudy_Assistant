@@ -426,6 +426,9 @@ def main():
     uvicorn_cmd = [str(venv_py), "-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", "8000"]
     if dev_reload:
         uvicorn_cmd.append("--reload")
+    else:
+        # Keep terminal clean so Stage 0 logs & Hugging Face download progress bars aren't mangled by /status polling
+        uvicorn_cmd.append("--no-access-log")
 
     print("Starting SmartStudy Backend  -> http://127.0.0.1:8000")
     backend_proc = subprocess.Popen(uvicorn_cmd, cwd=BACKEND, env=env)

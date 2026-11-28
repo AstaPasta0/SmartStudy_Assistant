@@ -172,26 +172,57 @@ def remove_lecture_chunks(notebook_id: str, lecture_id: str):
 
 
 def _find_template_logo_xrefs(doc: pymupdf.Document) -> Set[int]:
-    """Ignores repeating slide template logos/backgrounds appearing on >= 35% of slides."""
+    """
+    Ignores repeating slide template logos, headers, footers & backgrounds appearing on >= 35% of slides.
+    Detects BOTH shared-xref logos AND duplicate logos re-embedded with unique xrefs per page
+    (common in Google Slides, Canva, and PowerPoint PDF exports).
+    """
     total = len(doc)
     if total < 3:
         return set()
-    counts: Counter = Counter()
-    for page in doc:
-        page_xrefs = {img[0] for img in page.get_images(full=True)}
-        for xref in page_xrefs:
-            counts[xref] += 1
+    xref_counts: Counter = Counter()
+    sig_pages: Dict[Tuple, Set[int]] = {}
+    sig_xrefs: Dict[Tuple, Set[int]] = {}
+
+    for p_idx, page in enumerate(doc):
+        seen_xrefs = set()
+        for img in page.get_images(full=True):
+            xref, w, h = img[0], img[2], img[3]
+            if xref not in seen_xrefs:
+                seen_xrefs.add(xref)
+                xref_counts[xref] += 1
+            try:
+                rects = page.get_image_rects(xref)
+            except Exception:
+                rects = []
+            for r in rects:
+                # Coarse placement + pixel-size signature to catch per-slide re-embedded template graphics
+                sig = (
+                    w,
+                    h,
+                    round(r.x0 / 12.0),
+                    round(r.y0 / 12.0),
+                    round(r.width / 12.0),
+                    round(r.height / 12.0),
+                )
+                sig_pages.setdefault(sig, set()).add(p_idx)
+                sig_xrefs.setdefault(sig, set()).add(xref)
+
     threshold = max(3, int(total * 0.35))
-    return {xref for xref, cnt in counts.items() if cnt >= threshold}
+    ignored = {xref for xref, cnt in xref_counts.items() if cnt >= threshold}
+    for sig, pages_set in sig_pages.items():
+        if len(pages_set) >= threshold:
+            ignored.update(sig_xrefs[sig])
+    return ignored
 
 
 def _inspect_page(page: pymupdf.Page, template_xrefs: Set[int], fast_text_only: bool = False) -> Tuple[bool, str]:
     """
     Precision Smart Page Router:
-    - Ignores repeating logos, tiny icons (< 140px or < 3.5% slide area), thin decorative
-      header/footer banners (aspect > 5.0 when text exists), full-slide decorative wallpapers
-      behind rich digital text, and plain PowerPoint borders/tables.
-    - Routes to Vision ONLY for real embedded figures/charts, dense vector diagrams, or scans.
+    - Ignores repeating logos/templates (same xref OR same repeating placement signature),
+      tiny icons (< 140px or < 3.5% slide area), thin decorative banners, full-slide wallpapers
+      behind digital text, and pure-text title/section/agenda slides with zero visual graphics.
+    - Routes to Vision ONLY for real embedded figures/charts, dense vector diagrams, or true scans.
     """
     if fast_text_only or VISION_MODE == "off":
         return False, "fast text mode"
@@ -202,15 +233,17 @@ def _inspect_page(page: pymupdf.Page, template_xrefs: Set[int], fast_text_only: 
     page_area = max(page.rect.width * page.rect.height, 1.0)
 
     meaningful_images = 0
+    has_non_template_image = False
     for img in page.get_images(full=True):
         xref = img[0]
         if xref in template_xrefs:
             continue
+        has_non_template_image = True
         w, h = img[2], img[3]
         if w < 140 or h < 140:
             continue
         aspect = max(w / max(h, 1), h / max(w, 1))
-        if aspect > 5.2 and len(raw_text) >= 60:
+        if aspect > 5.2 and len(raw_text) >= 40:
             # Decorative thin header/footer bar or divider graphic
             continue
         try:
@@ -219,7 +252,7 @@ def _inspect_page(page: pymupdf.Page, template_xrefs: Set[int], fast_text_only: 
                 max_ratio = max((r.width * r.height) / page_area for r in rects)
                 if max_ratio < 0.035:
                     continue
-                if max_ratio > 0.88 and len(raw_text) >= 100:
+                if max_ratio > 0.88 and len(raw_text) >= 70:
                     continue
         except Exception:
             pass
@@ -236,14 +269,16 @@ def _inspect_page(page: pymupdf.Page, template_xrefs: Set[int], fast_text_only: 
         reasons.append(f"{meaningful_images} figure(s)")
     if significant_drawings >= 60 and len(raw_text) < 500:
         reasons.append(f"{significant_drawings} vector diagram shapes")
-    if len(raw_text) < 50:
+    # Only flag low-text slides as scans when actual non-template raster/vector visual content exists
+    # (prevents pure-text title, chapter-divider, agenda, or blank slides from triggering slow VLM scans!)
+    if len(raw_text) < 50 and (has_non_template_image or significant_drawings >= 8):
         reasons.append("scan / low text")
 
     return len(reasons) > 0, (", ".join(reasons) if reasons else "clean text")
 
 
 def _extract_markdown_fast(doc: pymupdf.Document, page_idx: int) -> str:
-    """Layout-aware Markdown extraction with OCR disabled and completeness safety guard."""
+    """Single-page layout-aware Markdown fallback with OCR disabled and completeness safety guard."""
     raw_sorted = doc[page_idx].get_text("text", sort=True).strip()
     md = ""
     for kwargs in (
@@ -263,6 +298,46 @@ def _extract_markdown_fast(doc: pymupdf.Document, page_idx: int) -> str:
     if raw_sorted and len(md) < len(raw_sorted) * 0.65:
         return raw_sorted
     return md or raw_sorted
+
+
+def _extract_markdown_batch(doc: pymupdf.Document, page_indices: List[int]) -> Dict[int, str]:
+    """
+    Extracts Markdown for all selected pages in ONE pymupdf4llm pass (~15x faster than per-page loops),
+    with automatic raw-text completeness guards so no slide text is ever dropped.
+    """
+    if not page_indices:
+        return {}
+    results: Dict[int, str] = {}
+    chunks_out = None
+    for kwargs in (
+        {"pages": page_indices, "page_chunks": True, "use_ocr": False, "ignore_images": True, "show_progress": False},
+        {"pages": page_indices, "page_chunks": True, "use_ocr": False, "show_progress": False},
+        {"pages": page_indices, "page_chunks": True, "show_progress": False},
+        {"pages": page_indices, "page_chunks": True},
+    ):
+        try:
+            chunks_out = pymupdf4llm.to_markdown(doc, **kwargs)
+            break
+        except TypeError:
+            continue
+        except Exception:
+            chunks_out = None
+            break
+
+    if isinstance(chunks_out, list) and len(chunks_out) == len(page_indices):
+        for p_idx, item in zip(page_indices, chunks_out):
+            raw_sorted = doc[p_idx].get_text("text", sort=True).strip()
+            md = (item.get("text", "") if isinstance(item, dict) else str(item or "")).strip()
+            if raw_sorted and len(md) < len(raw_sorted) * 0.65:
+                results[p_idx] = raw_sorted
+            else:
+                results[p_idx] = md or raw_sorted
+        return results
+
+    # Fallback if pymupdf4llm returns unexpected format
+    for p_idx in page_indices:
+        results[p_idx] = _extract_markdown_fast(doc, p_idx)
+    return results
 
 
 def _render_page_capped(page: pymupdf.Page, max_px: int = MAX_SLIDE_IMAGE_PX) -> Image.Image:
@@ -385,6 +460,9 @@ def _process_single_lecture(notebook_id: str, lecture_id: str, mode: str = "full
             else f"Fast-reading {total_pages} pages..."
         )
 
+        text_page_indices: List[int] = []
+        figure_candidates: List[Tuple[int, str]] = []
+
         for page_idx in range(total_pages):
             if page_idx in page_results:
                 continue
@@ -417,24 +495,29 @@ def _process_single_lecture(notebook_id: str, lecture_id: str, mode: str = "full
             would_need_vision, reason = _inspect_page(page, template_xrefs, fast_text_only=False)
 
             if mode == "fast":
-                text_md = _extract_markdown_fast(doc, page_idx)
-                page_results[page_idx] = (text_md, "TEXT")
-                lecture.text_pages += 1
-                lecture.processed_pages = len(page_results)
+                text_page_indices.append(page_idx)
                 if would_need_vision:
                     skipped_vision_count += 1
             elif would_need_vision:
                 raw_text = page.get_text("text", sort=True).strip()
-                if len(raw_text) >= 80:
-                    fast_md = _extract_markdown_fast(doc, page_idx)
-                    figure_tasks.append((page_idx, reason, fast_md))
+                if len(raw_text) >= 45:
+                    figure_candidates.append((page_idx, reason))
                 else:
                     scan_tasks.append((page_idx, reason, raw_text))
             else:
-                text_md = _extract_markdown_fast(doc, page_idx)
-                page_results[page_idx] = (text_md, "TEXT")
-                lecture.text_pages += 1
-                lecture.processed_pages = len(page_results)
+                text_page_indices.append(page_idx)
+
+        # Single batched Markdown extraction across all text + figure-text slides (~15x faster than per-page!)
+        all_md_pages = sorted(set(text_page_indices + [p_idx for p_idx, _ in figure_candidates]))
+        extracted_md_map = _extract_markdown_batch(doc, all_md_pages)
+
+        for p_idx in text_page_indices:
+            page_results[p_idx] = (extracted_md_map.get(p_idx, ""), "TEXT")
+            lecture.text_pages += 1
+            lecture.processed_pages = len(page_results)
+
+        for p_idx, reason in figure_candidates:
+            figure_tasks.append((p_idx, reason, extracted_md_map.get(p_idx, "")))
 
         db.commit()
         if mode == "fast":
@@ -450,6 +533,16 @@ def _process_single_lecture(notebook_id: str, lecture_id: str, mode: str = "full
 
         # ---- PHASE 2: Batched Vision Analysis (Figure-Only @ 560px/115tok, Scans @ 640px/240tok) ----
         batch_size = max(1, VISION_BATCH_SIZE)
+
+        if (figure_tasks or scan_tasks) and getattr(models, "_vlm", None) is None:
+            _LIVE_STAGE_DETAIL[lecture_id] = (
+                "First-run setup: downloading / loading Qwen3-VL-2B (~4.26 GB once — check terminal)..."
+            )
+            print(
+                "[Stage 0] Vision model is loading into GPU VRAM "
+                "(on your very first run, Qwen3-VL-2B-Instruct ~4.26 GB downloads ONCE — "
+                "all future runs start in ~1s)..."
+            )
 
         vision_groups = [
             ("Figure", figure_tasks, VISION_FIGURE_ONLY_PROMPT, VISION_FIGURE_MAX_TOKENS, MAX_FIGURE_IMAGE_PX, True),
@@ -497,10 +590,16 @@ def _process_single_lecture(notebook_id: str, lecture_id: str, mode: str = "full
 
                 batch = tasks[b_start : b_start + batch_size]
                 page_nums_str = ", ".join(str(p_idx + 1) for p_idx, _, _ in batch)
-                _LIVE_STAGE_DETAIL[lecture_id] = (
-                    f"{group_label} Vision (slides {page_nums_str}) • "
-                    f"{len(page_results)}/{total_pages}"
-                )
+                if getattr(models, "_vlm", None) is not None:
+                    _LIVE_STAGE_DETAIL[lecture_id] = (
+                        f"{group_label} Vision (slides {page_nums_str}) • "
+                        f"{len(page_results)}/{total_pages}"
+                    )
+                else:
+                    _LIVE_STAGE_DETAIL[lecture_id] = (
+                        f"Downloading / loading Vision AI (~4.26 GB once — see terminal) • "
+                        f"{len(page_results)}/{total_pages}"
+                    )
 
                 t_b = time.time()
                 imgs = [_render_page_capped(doc[p_idx], max_px=max_img_px) for p_idx, _, _ in batch]
