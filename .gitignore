@@ -9,9 +9,10 @@ __pycache__/
 frontend/node_modules/
 frontend/dist/
 
-# Local runtime storage, SQLite WAL files, uploaded PDFs, slide caches & secrets
+# Local runtime storage, SQLite WAL files, uploaded PDFs, slide caches, backups & secrets
 data/
 .cache/
+.smartstudy_backups/
 .env
 *.db
 *.db-wal

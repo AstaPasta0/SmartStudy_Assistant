@@ -15,7 +15,13 @@ Repository: `https://github.com/AstaPasta0/SmartStudy_Assistant`
 
 ---
 
-## 2. For Teammates: Clone, Pull & Open a Pull Request
+## 2. Downloaded as ZIP vs. Git Clone (`sync.bat` Works for Both!)
+- **Downloaded ZIP (Option A in README):** Double-click **`sync.bat`** → **Option 1** to pull the latest code directly from GitHub without even needing Git installed (old files are safely backed up to `.smartstudy_backups/`, and `data/`, `.env`, and `.venv` are never touched). If Git is installed, **Option 2** upgrades your ZIP folder into a full Git clone in-place.
+- **Cloned with Git (Option B — Recommended for Contributors):** Full Pull, Feature Branch, Push, and PR workflow below.
+
+---
+
+## 3. For Teammates: Clone, Pull & Open a Pull Request
 1. **First-time setup:**
    ```bash
    git clone https://github.com/AstaPasta0/SmartStudy_Assistant.git
@@ -31,7 +37,7 @@ Repository: `https://github.com/AstaPasta0/SmartStudy_Assistant`
 
 ---
 
-## 3. For the Lead Maintainer (`AstaPasta0`)
+## 4. For the Lead Maintainer (`AstaPasta0`)
 As repository admin (bypassing `protect-main` if enabled), you can push directly to `main` via standard Git or the guarded 1-line CLI:
 
 ```powershell
@@ -47,7 +53,7 @@ python git_sync.py push "Describe your update"
 
 ---
 
-## 4. Clean Stage Ownership (Zero Merge Conflicts)
+## 5. Clean Stage Ownership (Zero Merge Conflicts)
 - **Stage 0 (PDF Router & Vision):** `backend/services/stage0_pdf.py` + `backend/adapters/stage0_vision_lora/`
 - **Stage 1 (Hybrid RAG & Reranker):** `backend/services/stage1_rag.py`
 - **Stage 2 (4-Option MCQs & Flashcards):** `backend/services/stage2_quiz.py` + `backend/adapters/stage2_quiz_lora/`

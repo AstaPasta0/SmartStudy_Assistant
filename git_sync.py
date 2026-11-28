@@ -1,14 +1,19 @@
 """
-SmartStudy — Safe Team GitHub Sync Helper (Windows, Mac & Linux)
-================================================================
-Designed so nobody can accidentally lose work or get stuck on protected `main`:
-  - Never touches your local data/ (PDFs, SQLite DB) or .env (protected by .gitignore).
-  - Automatically creates a timestamped safety backup BEFORE pulling if you have local edits.
-  - Aborts cleanly on pull conflicts and preserves backups (restorable via Option 5).
-  - Aware of the `protect-main` branch ruleset: prompts teammates on `main` to branch off
-    before committing and prints the direct GitHub Pull Request link after pushing.
-  - Warns and requires typing YES before committing tracked file deletions.
-  - Blocks huge binaries (>25 MB) & forbidden files, and runs `stress_test.py --quick`.
+SmartStudy — Universal Safe GitHub Sync Helper (Windows, Mac & Linux)
+=====================================================================
+Works seamlessly whether you cloned via Git OR downloaded the GitHub ZIP:
+  1. Git Clone Mode:
+     - Pull latest updates with automatic pre-pull stash backups (restorable via Option 5).
+     - Aware of `protect-main`: prompts teammates on `main` to branch off before committing
+       and prints the direct GitHub Pull Request link after pushing.
+     - Warns & requires typing YES before committing tracked file deletions.
+     - Blocks huge binaries (>25 MB) & forbidden files, and runs `stress_test.py --quick`.
+  2. Downloaded ZIP Folder + Git Installed:
+     - Can upgrade your extracted ZIP folder into a live Git clone IN-PLACE (zero touch on
+       data/, .env, backend/.venv/, or frontend/node_modules/) OR run a direct ZIP update.
+  3. Downloaded ZIP Folder + No Git Installed:
+     - Downloads the latest `main` archive directly from GitHub, saves changed files into
+       `.smartstudy_backups/`, and updates code cleanly while preserving all user data & venvs.
 
 Usage:
   Interactive menu:   sync.bat  (Windows)  |  python3 git_sync.py  (Mac/Linux)
@@ -18,10 +23,14 @@ Usage:
 """
 from __future__ import annotations
 
+import io
 import os
 import sys
 import shutil
+import zipfile
 import subprocess
+import urllib.error
+import urllib.request
 from datetime import datetime
 from pathlib import Path
 
@@ -29,9 +38,31 @@ ROOT = Path(__file__).resolve().parent
 IS_WIN = os.name == "nt"
 DEFAULT_REPO_URL = "https://github.com/AstaPasta0/SmartStudy_Assistant.git"
 REPO_WEB_URL = "https://github.com/AstaPasta0/SmartStudy_Assistant"
+MAIN_ZIP_URL = f"{REPO_WEB_URL}/archive/refs/heads/main.zip"
+LOCAL_BACKUP_DIR = ROOT / ".smartstudy_backups"
 
-FORBIDDEN_PREFIXES = ("backend/.venv/", ".venv/", "frontend/node_modules/", "frontend/dist/", "data/", ".cache/")
+FORBIDDEN_PREFIXES = (
+    "backend/.venv/",
+    ".venv/",
+    "frontend/node_modules/",
+    "frontend/dist/",
+    "data/",
+    ".cache/",
+    ".smartstudy_backups/",
+)
 FORBIDDEN_SUFFIXES = (".zip", ".db", ".db-wal", ".db-shm", ".sqlite3", ".safetensors", ".pt", ".pth")
+
+PROTECTED_UPDATE_PREFIXES = (
+    ".git/",
+    "data/",
+    ".cache/",
+    ".smartstudy_backups/",
+    "backend/.venv/",
+    ".venv/",
+    "frontend/node_modules/",
+    "frontend/dist/",
+)
+PROTECTED_UPDATE_FILES = {".env"}
 
 
 def run_git(args, check=True, capture=False):
@@ -63,6 +94,27 @@ def is_rebase_or_merge_in_progress() -> bool:
         or (git_dir / "rebase-apply").exists()
         or (git_dir / "MERGE_HEAD").exists()
     )
+
+
+def _is_protected_relpath(rel: str) -> bool:
+    norm = rel.replace("\\", "/").lstrip("/")
+    while norm.startswith("./"):
+        norm = norm[2:]
+    if not norm or norm in PROTECTED_UPDATE_FILES:
+        return True
+    if norm.startswith(PROTECTED_UPDATE_PREFIXES):
+        return True
+    if norm.endswith((".db", ".db-wal", ".db-shm", ".sqlite3", ".safetensors", ".pt", ".pth")):
+        return True
+    return False
+
+
+def _is_safe_target(target: Path) -> bool:
+    try:
+        target.resolve().relative_to(ROOT.resolve())
+        return True
+    except ValueError:
+        return False
 
 
 def ensure_git_identity() -> bool:
@@ -148,6 +200,223 @@ def run_prepush_safety_checks(skip_tests: bool = False) -> bool:
     return True
 
 
+# ==============================================================================
+# ZIP-DOWNLOAD MODE: Direct GitHub Updater + In-Place Upgrade to Git Clone
+# ==============================================================================
+def do_zip_update(zip_bytes: bytes | None = None) -> bool:
+    """
+    Pulls the latest `main` code from GitHub directly via ZIP — works even without Git!
+    NEVER touches data/, .env, backend/.venv/, frontend/node_modules/, or .cache/.
+    Backs up any overwritten source files into `.smartstudy_backups/zip-update-<stamp>/`.
+    """
+    if zip_bytes is None:
+        print(f"\n[Update] Downloading latest SmartStudy code from GitHub (main)...")
+        req = urllib.request.Request(
+            MAIN_ZIP_URL,
+            headers={"User-Agent": "SmartStudy-Sync/0.1"},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=45) as resp:
+                zip_bytes = resp.read()
+        except urllib.error.HTTPError as err:
+            if err.code in (401, 403, 404):
+                print(f"\n[!] GitHub returned HTTP {err.code} for direct ZIP download.")
+                print("    This usually means the repository is currently set to PRIVATE.")
+                print("    Options:")
+                print("      1) Install Git (winget install -e --id Git.Git) and re-run sync.bat")
+                print("         to link this folder with your GitHub login automatically, OR")
+                print("      2) Download the fresh ZIP from GitHub while signed in and extract here.")
+            else:
+                print(f"\n[!] Download failed (HTTP {err.code}). Check your internet connection.")
+            return False
+        except Exception as exc:
+            print(f"\n[!] Could not reach GitHub: {exc}")
+            return False
+
+    try:
+        zf = zipfile.ZipFile(io.BytesIO(zip_bytes), "r")
+    except zipfile.BadZipFile:
+        print("[!] Downloaded file was not a valid ZIP archive. Please try again.")
+        return False
+
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    backup_folder = LOCAL_BACKUP_DIR / f"zip-update-{stamp}"
+    updated_count = 0
+    added_count = 0
+    backed_up_count = 0
+    skipped_locked: list[str] = []
+
+    with zf:
+        for info in zf.infolist():
+            if info.is_dir():
+                continue
+            parts = info.filename.replace("\\", "/").split("/", 1)
+            if len(parts) < 2 or not parts[1]:
+                continue
+            rel = parts[1]
+            if ".." in Path(rel).parts or _is_protected_relpath(rel):
+                continue
+
+            target = ROOT / rel
+            if not _is_safe_target(target):
+                continue
+
+            incoming_bytes = zf.read(info.filename)
+            if target.exists():
+                try:
+                    if target.read_bytes() == incoming_bytes:
+                        continue  # Already identical; leave untouched (also avoids touching running sync.bat!)
+                except OSError:
+                    pass
+                # Back up previous version before replacing
+                bkp_target = backup_folder / rel
+                bkp_target.parent.mkdir(parents=True, exist_ok=True)
+                try:
+                    shutil.copy2(target, bkp_target)
+                    backed_up_count += 1
+                except OSError:
+                    pass
+                is_new = False
+            else:
+                is_new = True
+
+            try:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(incoming_bytes)
+                if is_new:
+                    added_count += 1
+                else:
+                    updated_count += 1
+            except PermissionError:
+                skipped_locked.append(rel)
+
+    if updated_count == 0 and added_count == 0 and not skipped_locked:
+        print("[OK] Already up to date with the latest code on GitHub!")
+        return True
+
+    print(f"[OK] Updated {updated_count} file(s), added {added_count} new file(s).")
+    print("     Your notebooks, uploaded PDFs (data/), .env, and .venv were 100% preserved.")
+    if backed_up_count > 0:
+        print(f"     Previous versions backed up to: .smartstudy_backups/zip-update-{stamp}/")
+    if skipped_locked:
+        print(f"     [Notice] Skipped locked file(s) currently in use: {', '.join(skipped_locked)}")
+        print("              Close SmartStudy and re-run sync.bat if you need those updated.")
+    print("\nNext step: Double-click start.bat (or run 'python3 launch.py') to auto-sync any new packages!")
+    return True
+
+
+def convert_zip_to_git() -> bool:
+    """
+    Upgrades an extracted GitHub ZIP folder into a real Git repository IN-PLACE
+    without touching data/, .env, backend/.venv/, or frontend/node_modules/.
+    """
+    if not shutil.which("git"):
+        print("[!] Git is not installed on this PC yet.")
+        print("    Install it in PowerShell with: winget install -e --id Git.Git")
+        return False
+
+    print("\n[Upgrade] Linking this folder to GitHub in-place (preserving data/, .env & .venv)...")
+    if not (ROOT / ".git").exists():
+        res = run_git(["init"], check=False, capture=True)
+        if res.returncode != 0:
+            print(f"[!] git init failed: {(res.stderr or '').strip()}")
+            return False
+
+    if has_remote():
+        run_git(["remote", "set-url", "origin", DEFAULT_REPO_URL], check=False)
+    else:
+        run_git(["remote", "add", "origin", DEFAULT_REPO_URL], check=False)
+
+    print("  -> Fetching latest 'main' from GitHub...")
+    fetch_res = run_git(["fetch", "origin", "main"], check=False)
+    if fetch_res.returncode != 0:
+        print("\n[!] Could not fetch from GitHub. Check your internet connection or GitHub login.")
+        # Clean up empty .git so folder returns to clean ZIP state if first fetch failed
+        if (ROOT / ".git").exists() and run_git(["rev-parse", "--verify", "HEAD"], check=False, capture=True).returncode != 0:
+            shutil.rmtree(ROOT / ".git", ignore_errors=True)
+        return False
+
+    # Back up any local source files that differ from origin/main before checking out
+    ls_res = run_git(["ls-tree", "-r", "--name-only", "origin/main"], check=False, capture=True)
+    tracked_files = [ln.strip() for ln in (ls_res.stdout or "").splitlines() if ln.strip()]
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    backup_folder = LOCAL_BACKUP_DIR / f"pre-git-link-{stamp}"
+    backed_up = 0
+
+    for rel in tracked_files:
+        if _is_protected_relpath(rel):
+            continue
+        local_path = ROOT / rel
+        if not local_path.is_file():
+            continue
+        show_res = subprocess.run(
+            ["git", "show", f"origin/main:{rel}"],
+            cwd=ROOT,
+            capture_output=True,
+            check=False,
+        )
+        if show_res.returncode == 0 and local_path.read_bytes() != show_res.stdout:
+            bkp_target = backup_folder / rel
+            bkp_target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(local_path, bkp_target)
+            backed_up += 1
+
+    # Checkout origin/main tracked files cleanly (leaves untracked/ignored data/, .env, .venv untouched)
+    co_res = run_git(["checkout", "-f", "-B", "main", "origin/main"], check=False)
+    if co_res.returncode != 0:
+        print("[!] Checkout failed. Make sure SmartStudy isn't locking files and try again.")
+        return False
+
+    run_git(["branch", "--set-upstream-to=origin/main", "main"], check=False, capture=True)
+    print("\n[OK] Linked & updated to latest GitHub 'main'!")
+    print("     Your data/, .env, backend/.venv/, and frontend/node_modules/ were 100% preserved.")
+    if backed_up > 0:
+        print(f"     {backed_up} older/edited source file(s) backed up to: .smartstudy_backups/pre-git-link-{stamp}/")
+    print("     You now have full Git sync (Pull, Push, Feature Branches & Backups) in this folder!")
+    return True
+
+
+def restore_local_backup() -> bool:
+    """Restores a saved backup folder from `.smartstudy_backups/` (for ZIP-mode users)."""
+    if not LOCAL_BACKUP_DIR.exists():
+        print("\n[Info] No local ZIP-update backups found.")
+        return False
+    backups = sorted([p for p in LOCAL_BACKUP_DIR.iterdir() if p.is_dir()], reverse=True)
+    if not backups:
+        print("\n[Info] No local ZIP-update backups found.")
+        return False
+
+    print("\n--- Saved Local Update Backups ---")
+    for idx, folder in enumerate(backups, 1):
+        count = sum(1 for f in folder.rglob("*") if f.is_file())
+        print(f"  {idx}. {folder.name} ({count} file(s))")
+    pick = input("\nEnter backup number to restore (or press Enter to cancel): ").strip()
+    if not pick.isdigit():
+        return False
+    idx = int(pick) - 1
+    if idx < 0 or idx >= len(backups):
+        print("Invalid selection.")
+        return False
+
+    chosen = backups[idx]
+    restored = 0
+    for src_file in chosen.rglob("*"):
+        if not src_file.is_file():
+            continue
+        rel = src_file.relative_to(chosen)
+        dst = ROOT / rel
+        if not _is_safe_target(dst):
+            continue
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src_file, dst)
+        restored += 1
+    print(f"[OK] Restored {restored} file(s) from '{chosen.name}'!")
+    return True
+
+
+# ==============================================================================
+# GIT-CLONE MODE: Pull, Push, Branch & Stash Recovery
+# ==============================================================================
 def do_pull() -> bool:
     if not has_remote():
         print(f"[!] No GitHub remote linked yet. Run: git remote add origin {DEFAULT_REPO_URL}")
@@ -310,49 +579,116 @@ def do_branch():
 def do_recover_backup():
     res = run_git(["stash", "list"], check=False, capture=True)
     entries = [ln for ln in (res.stdout or "").splitlines() if ln.strip()]
-    if not entries:
-        print("\n[Info] No saved safety backups found in stash (your working tree has all current files).")
+    has_local = LOCAL_BACKUP_DIR.exists() and any(p.is_dir() for p in LOCAL_BACKUP_DIR.iterdir())
+
+    if not entries and not has_local:
+        print("\n[Info] No saved safety backups found (your working tree has all current files).")
         return
 
-    print("\n--- Saved Safety Backups ---")
-    for idx, line in enumerate(entries, 1):
-        print(f"  {idx}. {line}")
-    pick = input("\nEnter backup number to restore (or press Enter to cancel): ").strip()
-    if not pick.isdigit():
-        return
-    idx = int(pick) - 1
-    if idx < 0 or idx >= len(entries):
-        print("Invalid selection.")
-        return
+    if entries:
+        print("\n--- Saved Git Safety Backups ---")
+        for idx, line in enumerate(entries, 1):
+            print(f"  {idx}. {line}")
+        pick = input("\nEnter Git backup number to restore (or press Enter to check local backups / cancel): ").strip()
+        if pick.isdigit():
+            idx = int(pick) - 1
+            if 0 <= idx < len(entries):
+                ref = entries[idx].split(":", 1)[0].strip()
+                print(f"\nRestoring {ref} (keeping backup intact until you are happy)...")
+                apply_res = run_git(["stash", "apply", ref], check=False)
+                if apply_res.returncode == 0:
+                    print("[OK] Backup restored cleanly to your workspace!")
+                else:
+                    print("[!] Restoring overlapped with current files — check 'git status' to compare changes.")
+                return
+            print("Invalid selection.")
+            return
 
-    ref = entries[idx].split(":", 1)[0].strip()
-    print(f"\nRestoring {ref} (keeping backup intact until you are happy)...")
-    apply_res = run_git(["stash", "apply", ref], check=False)
-    if apply_res.returncode == 0:
-        print("[OK] Backup restored cleanly to your workspace!")
-    else:
-        print("[!] Restoring overlapped with current files — check 'git status' to compare changes.")
+    if has_local:
+        restore_local_backup()
+
+
+def zip_mode_menu():
+    """Interactive menu when SmartStudy was downloaded as a ZIP instead of `git clone`."""
+    git_installed = bool(shutil.which("git"))
+    while True:
+        # If user upgraded to Git in-place, seamlessly enter full Git menu!
+        if git_installed and (ROOT / ".git").exists():
+            return True
+
+        print("\n============================================================")
+        print("  SmartStudy Safe Sync  |  Mode: Downloaded ZIP Folder")
+        print("============================================================")
+        print("  1. Pull latest updates from GitHub (Direct ZIP Update — no Git needed)")
+        if git_installed:
+            print("  2. Upgrade this folder to Full Git Sync in-place (enables Push/PRs)")
+            print("  3. Restore a Saved Update Backup")
+            print("  4. Exit")
+            choice = input("\nChoose (1-4): ").strip()
+            if choice == "1":
+                do_zip_update()
+            elif choice == "2":
+                if convert_zip_to_git():
+                    return True
+            elif choice == "3":
+                restore_local_backup()
+            elif choice == "4":
+                return False
+        else:
+            print("  2. Restore a Saved Update Backup")
+            print("  3. Exit")
+            print("\n  (Tip: To contribute code / Push via PRs, install Git: winget install Git.Git)")
+            choice = input("\nChoose (1-3): ").strip()
+            if choice == "1":
+                do_zip_update()
+            elif choice == "2":
+                restore_local_backup()
+            elif choice == "3":
+                return False
 
 
 def main():
-    if not shutil.which("git"):
-        print("[ERROR] Git is not installed or not in PATH.")
-        sys.exit(1)
-    if not (ROOT / ".git").exists():
-        print("[!] This folder was downloaded as a ZIP (not cloned with Git).")
-        print("    SmartStudy runs normally via start.bat, but sync.bat only works on a Git clone.")
-        print("    To pull/push updates with the team, follow Option B (Git Clone) in README.md.")
-        sys.exit(1)
+    git_installed = bool(shutil.which("git"))
+    is_git_repo = (ROOT / ".git").exists()
 
+    # Fast CLI commands (`python git_sync.py pull`, `push`, `check`)
     if len(sys.argv) >= 2:
         cmd = sys.argv[1].lower()
         if cmd == "pull":
-            sys.exit(0 if do_pull() else 1)
+            if git_installed and is_git_repo:
+                sys.exit(0 if do_pull() else 1)
+            elif git_installed and not is_git_repo:
+                # Try direct ZIP update first; if private repo, fall back to in-place Git link!
+                ok = do_zip_update()
+                if not ok:
+                    ok = convert_zip_to_git()
+                sys.exit(0 if ok else 1)
+            else:
+                sys.exit(0 if do_zip_update() else 1)
         if cmd == "push":
+            if not git_installed or not is_git_repo:
+                print("[!] Pushing changes requires Git. Run sync.bat -> Upgrade to Full Git Sync first.")
+                sys.exit(1)
             msg = " ".join(sys.argv[2:]).strip() if len(sys.argv) > 2 else None
             sys.exit(0 if do_push(msg) else 1)
         if cmd == "check":
+            if not git_installed or not is_git_repo:
+                venv_py = ROOT / "backend" / ".venv" / ("Scripts/python.exe" if IS_WIN else "bin/python")
+                quick_test = ROOT / "backend" / "stress_test.py"
+                if venv_py.exists() and quick_test.exists():
+                    r = subprocess.run([str(venv_py), str(quick_test), "--quick"], cwd=ROOT)
+                    sys.exit(r.returncode)
+                print("[!] Run start.bat first to initialize backend/.venv.")
+                sys.exit(1)
             sys.exit(0 if run_prepush_safety_checks() else 1)
+
+    # Interactive mode: handle ZIP-downloaded folders gracefully instead of crashing!
+    if not is_git_repo or not git_installed:
+        if is_git_repo and not git_installed:
+            print("\n[Notice] Git is not installed on this PC — switching to Direct ZIP Update mode.")
+        upgraded = zip_mode_menu()
+        if not upgraded:
+            return
 
     while True:
         print("\n============================================================")

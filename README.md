@@ -17,6 +17,7 @@ Best if you just want to try SmartStudy or demo it quickly without using Git com
 4. Launch SmartStudy:
    - **Windows:** Double-click **`start.bat`**
    - **macOS / Linux:** Open Terminal inside the extracted folder and run **`python3 launch.py`**
+5. **Pulling Future Updates (Works Even Without Git!):** Anytime new fixes are pushed, just double-click **`sync.bat`** (Windows) or run **`python3 git_sync.py`** (macOS / Linux) → **Option 1**. It downloads the latest code automatically while keeping your notebooks, PDFs (`data/`), `.env`, and `.venv` 100% untouched.
 
 > **Windows SmartScreen / "Publisher Could Not Be Verified" Popup?**
 > Windows automatically tags files extracted from a browser-downloaded `.zip`. Click **More info → Run anyway** (or right-click `start.bat` → **Properties** → check **Unblock** → **OK**). You will only see this once.
@@ -77,7 +78,7 @@ Best if you are on the team and want to pull future updates with 1 click (`sync.
 ```text
 SmartStudy_Assistant/
 ├── start.bat / launch.py          # 1-click cross-platform setup, GPU self-heal & launcher
-├── sync.bat / git_sync.py         # Safe GitHub pull/push/branch/backup helper (for Git clones)
+├── sync.bat / git_sync.py         # Universal updater & Git sync (works on ZIP downloads & Git clones)
 ├── .env.example                   # Config template (copied to .env automatically)
 ├── TEAM_WORKFLOW.md               # Protected-main PR workflow & safe syncing guide
 ├── backend/
