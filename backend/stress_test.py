@@ -29,8 +29,16 @@ from fastapi.testclient import TestClient
 
 from core.config import DEVICE, HARDWARE_INFO, VISION_MODE, VISION_BATCH_SIZE
 from services.stage0_pdf import _find_template_logo_xrefs, _inspect_page
-from services.stage3_math import bkt_update, review_fsrs_card, compute_topic_schedule
+from services.stage3_math import (
+    bkt_update,
+    compute_days_until_exam,
+    compute_topic_schedule,
+    get_retrievability,
+    normalize_topic_name,
+    review_fsrs_card,
+)
 from services.stage2_quiz import _parse_json_array
+from core.database import SessionLocal, Quiz, QuizQuestion, FlashcardDeck, Flashcard
 from main import app
 
 QUICK_MODE = "--quick" in sys.argv
@@ -195,10 +203,16 @@ def test_math_and_parsers():
     sched = compute_topic_schedule(
         [
             {"topic_name": "Weak Topic", "bkt_mastery": 0.42, "fsrs_card_json": card_json, "attempts_count": 3},
+            {"topic_name": "Moderate Topic", "bkt_mastery": 0.72, "fsrs_card_json": card_json, "attempts_count": 2},
             {"topic_name": "Mastered Topic", "bkt_mastery": 0.92, "fsrs_card_json": card_json, "attempts_count": 5},
         ],
         exam_date_str="2026-12-15",
     )
+    past_days = compute_days_until_exam("2020-01-01")
+    naive_card = card_json.replace("+00:00", "")
+    ret_naive = get_retrievability(naive_card)
+    norm_ok = normalize_topic_name("  Gradient   Descent. ") == "Gradient Descent"
+
     dirty_json = '```json\n[{"mcq_question": "Q?", "correct_answer": "A", "distractors": ["B","C","D",],}]\n```'
     truncated_json = '[{"mcq_question": "Q1?", "correct_answer": "A", "distractors": ["B","C","D"]}, {"mcq_question": "Cut'
     parsed = _parse_json_array(dirty_json)
@@ -210,6 +224,11 @@ def test_math_and_parsers():
         and due_at is not None
         and sched[0]["topic_name"] == "Weak Topic"
         and sched[0]["status"] == "weak"
+        and sched[1]["status"] == "moderate"
+        and sched[2]["status"] == "mastered"
+        and past_days is not None and past_days < 0
+        and 0.0 <= ret_naive <= 1.0
+        and norm_ok
         and len(parsed) == 1
         and len(recovered) == 1
     )
@@ -250,8 +269,19 @@ def test_full_api_and_ai_pipeline(tmp_dir: Path):
             "exam_date": "2026-12-20",
         }).json()
         nb_id = nb["id"]
-        ok = h["status"] == "ok" and h.get("version") == "0.1.0" and nb_id.startswith("nb-")
-        record("5. API Health & Notebook CRUD", ok, f"v{h.get('version')} | device={h['device']} | id={nb_id}", time.time() - t0)
+        ana_empty = client.get(f"/api/notebooks/{nb_id}/analytics").json()
+        cleared_nb = client.patch(f"/api/notebooks/{nb_id}", json={"exam_date": None}).json()
+        restored_nb = client.patch(f"/api/notebooks/{nb_id}", json={"exam_date": "2026-12-20"}).json()
+        ok = (
+            h["status"] == "ok"
+            and h.get("version") == "0.1.0"
+            and nb_id.startswith("nb-")
+            and ana_empty["topics"] == []
+            and ana_empty["overall_mastery_pct"] is None
+            and cleared_nb["exam_date"] is None
+            and restored_nb["exam_date"] == "2026-12-20"
+        )
+        record("5. API Health & Notebook CRUD", ok, f"v{h.get('version')} | device={h['device']} | exam_date clear/set OK", time.time() - t0)
 
         try:
             t0 = time.time()
@@ -281,7 +311,64 @@ def test_full_api_and_ai_pipeline(tmp_dir: Path):
             )
 
             if QUICK_MODE:
-                record("7. Full AI Pipeline (Stage 0-3)", True, "Skipped in --quick mode", 0.0)
+                t_s3 = time.time()
+                with SessionLocal() as db:
+                    qz = Quiz(notebook_id=nb_id, title="Quick Mastery Check", lecture_ref="Lec 01")
+                    dk = FlashcardDeck(notebook_id=nb_id, title="Quick Mastery Check", lecture_ref="Lec 01")
+                    db.add_all([qz, dk])
+                    db.flush()
+                    qq1 = QuizQuestion(
+                        quiz_id=qz.id,
+                        question="Q1",
+                        options_json='["A","B","C","D"]',
+                        correct_index=0,
+                        topic_name="  gradient descent. ",
+                    )
+                    qq2 = QuizQuestion(
+                        quiz_id=qz.id,
+                        question="Q2",
+                        options_json='["A","B","C","D"]',
+                        correct_index=1,
+                        topic_name="Gradient Descent",
+                    )
+                    fc1 = Flashcard(
+                        deck_id=dk.id,
+                        front="F1",
+                        back="B1",
+                        topic_name="GRADIENT   DESCENT",
+                    )
+                    db.add_all([qq1, qq2, fc1])
+                    db.commit()
+                    qz_id, q1_id, q2_id, dk_id, fc1_id = qz.id, qq1.id, qq2.id, dk.id, fc1.id
+
+                sub_q = client.post(
+                    f"/api/quizzes/{qz_id}/submit",
+                    json={
+                        "answers": [
+                            {"question_id": q1_id, "selected_index": 0},
+                            {"question_id": q2_id, "selected_index": 1},
+                        ]
+                    },
+                ).json()
+                rev_q = client.post(f"/api/flashcards/{fc1_id}/review", json={"rating": 3}).json()
+                ana_q = client.get(f"/api/notebooks/{nb_id}/analytics").json()
+                client.delete(f"/api/quizzes/{qz_id}")
+                client.delete(f"/api/decks/{dk_id}")
+                ana_after_del = client.get(f"/api/notebooks/{nb_id}/analytics").json()
+
+                ok_quick_s3 = (
+                    sub_q["score"] == 100
+                    and rev_q["mastered"] is True
+                    and len(ana_q["topics"]) == 1
+                    and ana_q["topics"][0]["attempts_count"] == 3
+                    and ana_after_del["topics"] == []
+                )
+                record(
+                    "7. Stage 3 Mastery Sync (Quick)",
+                    ok_quick_s3,
+                    f"Merged 3 casing variants -> 1 topic (3 attempts, {ana_q['overall_mastery_pct']}%), clean reset on delete",
+                    time.time() - t_s3,
+                )
                 return
 
             lec_a_id, lec_b_id, lec_c_id = uploaded[0]["id"], uploaded[1]["id"], uploaded[2]["id"]

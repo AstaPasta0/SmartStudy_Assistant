@@ -188,6 +188,7 @@ interface GenerateStudyModalProps {
   lectures: Lecture[];
   activeLectureId: string | null;
   sourceText?: string | null;
+  initialTitle?: string;
   onClose: () => void;
   onGenerate: (payload: {
     lecture_id: string | null;
@@ -203,6 +204,7 @@ export const GenerateStudyModal: React.FC<GenerateStudyModalProps> = ({
   lectures,
   activeLectureId,
   sourceText = null,
+  initialTitle = '',
   onClose,
   onGenerate,
 }) => {
@@ -215,7 +217,9 @@ export const GenerateStudyModal: React.FC<GenerateStudyModalProps> = ({
 
   const [mode, setMode] = useState<'both' | 'quiz' | 'flashcards'>(initialMode);
   const [lectureId, setLectureId] = useState<string>(initialLectureId);
-  const [title, setTitle] = useState(sourceText ? 'Grounded Chat Review' : '');
+  const [title, setTitle] = useState(
+    initialTitle || (sourceText ? 'Grounded Chat Review' : '')
+  );
   const [numItems, setNumItems] = useState(sourceText ? 3 : 5);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

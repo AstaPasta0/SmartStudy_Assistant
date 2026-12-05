@@ -102,7 +102,10 @@ def list_notebooks(db: Session = Depends(get_db)):
 
 @router.post("")
 def create_notebook(payload: NotebookCreate, db: Session = Depends(get_db)):
-    nb = Notebook(**payload.model_dump())
+    data = payload.model_dump()
+    if isinstance(data.get("exam_date"), str):
+        data["exam_date"] = data["exam_date"].strip() or None
+    nb = Notebook(**data)
     db.add(nb)
     db.commit()
     db.refresh(nb)
@@ -249,7 +252,13 @@ def update_notebook(notebook_id: str, payload: NotebookUpdate, db: Session = Dep
     nb = db.query(Notebook).filter(Notebook.id == notebook_id).first()
     if not nb:
         raise HTTPException(status_code=404, detail="Notebook not found")
-    for k, v in payload.model_dump(exclude_none=True).items():
+    updates = payload.model_dump(exclude_unset=True)
+    if "exam_date" in updates:
+        raw_exam = updates["exam_date"]
+        updates["exam_date"] = raw_exam.strip() or None if isinstance(raw_exam, str) else None
+    for k, v in updates.items():
+        if k != "exam_date" and v is None:
+            continue
         setattr(nb, k, v)
     nb.updated_at = utcnow()
     db.commit()

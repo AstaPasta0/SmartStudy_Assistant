@@ -128,6 +128,9 @@ export interface TopicAnalytics {
 export interface NotebookAnalytics {
   notebook_id: string;
   exam_date: string | null;
+  days_until_exam?: number | null;
+  overall_mastery_pct?: number | null;
+  total_attempts?: number;
   weak_topics_count: number;
   topics: TopicAnalytics[];
 }

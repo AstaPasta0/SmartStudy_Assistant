@@ -14,9 +14,7 @@ import { Navbar } from '../components/Navbar';
 import { CourseSourcesSidebar } from '../components/CourseSourcesSidebar';
 import { ChatWorkspace } from '../components/ChatWorkspace';
 import { PdfViewerPanel } from '../components/PdfViewerPanel';
-import { QuizzesSection } from '../components/QuizzesSection';
-import { FlashcardsSection } from '../components/FlashcardsSection';
-import { WeakTopicsCard } from '../components/WeakTopicsCard';
+import { StudyStudioPanel } from '../components/StudyStudioPanel';
 import {
   GenerateStudyModal,
   QuizRunnerModal,
@@ -61,7 +59,8 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
     open: boolean;
     mode: 'both' | 'quiz' | 'flashcards';
     sourceText?: string | null;
-  }>({ open: false, mode: 'both', sourceText: null });
+    initialTitle?: string;
+  }>({ open: false, mode: 'both', sourceText: null, initialTitle: '' });
 
   const [activeQuiz, setActiveQuiz] = useState<Quiz | null>(null);
   const [activeDeck, setActiveDeck] = useState<FlashcardDeck | null>(null);
@@ -307,6 +306,7 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
     try {
       await api.deleteQuiz(quizId);
       setQuizzes((prev) => prev.filter((q) => q.id !== quizId));
+      await refreshAnalytics();
       showToast('Quiz deleted.');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Could not delete quiz.');
@@ -318,9 +318,23 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
     try {
       await api.deleteDeck(deckId);
       setDecks((prev) => prev.filter((d) => d.id !== deckId));
+      await refreshAnalytics();
       showToast('Flashcard deck deleted.');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Could not delete deck.');
+    }
+  };
+
+  const handleDeleteStudySet = async (quizId: string, deckId: string) => {
+    if (!window.confirm('Delete this study set (quiz and flashcard deck)?')) return;
+    try {
+      await Promise.all([api.deleteQuiz(quizId), api.deleteDeck(deckId)]);
+      setQuizzes((prev) => prev.filter((q) => q.id !== quizId));
+      setDecks((prev) => prev.filter((d) => d.id !== deckId));
+      await refreshAnalytics();
+      showToast('Study set deleted.');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not delete study set.');
     }
   };
 
@@ -336,7 +350,7 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
     source_text: string | null;
     mode: 'both' | 'quiz' | 'flashcards';
   }) => {
-    setGenerateModal({ open: false, mode: 'both', sourceText: null });
+    setGenerateModal({ open: false, mode: 'both', sourceText: null, initialTitle: '' });
     setIsGeneratingStudy(true);
     setIsRightPanelOpen(true);
     showToast('Generating grounded Quiz / Flashcards (prioritized ahead of background PDF analysis)...');
@@ -378,9 +392,16 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
 
   const handleUpdateExamDate = async (dateStr: string | null) => {
     if (!notebook) return;
-    const updated = await api.updateNotebook(notebookId, { exam_date: dateStr });
-    setNotebook((prev) => (prev ? { ...prev, exam_date: updated.exam_date } : prev));
-    await refreshAnalytics();
+    const normalized = dateStr && dateStr.trim() ? dateStr.trim() : null;
+    try {
+      const updated = await api.updateNotebook(notebookId, { exam_date: normalized });
+      setNotebook((prev) =>
+        prev ? { ...prev, exam_date: updated.exam_date ?? null } : prev
+      );
+      await refreshAnalytics();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not update exam date.');
+    }
   };
 
   if (loading) {
@@ -552,40 +573,32 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
           </section>
 
           {isRightPanelOpen && (
-            <aside className="space-y-3 min-h-0 lg:h-full lg:overflow-y-auto pr-0.5 pb-2">
-              {isGeneratingStudy && (
-                <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 flex items-center gap-2.5 text-xs text-[#1d4ed8] font-medium">
-                  <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-                  <span>Generating grounded Quiz / Flashcards...</span>
-                </div>
-              )}
-              <QuizzesSection
+            <div className="min-h-0 lg:h-full">
+              <StudyStudioPanel
                 subjectTitle={notebook.title}
                 quizzes={quizzes}
-                onOpenNewQuizModal={() =>
-                  setGenerateModal({ open: true, mode: 'quiz', sourceText: null })
-                }
-                onStartQuiz={(quiz) => setActiveQuiz(quiz)}
-                onDeleteQuiz={handleDeleteQuiz}
-              />
-              <FlashcardsSection
-                subjectTitle={notebook.title}
                 decks={decks}
-                onOpenNewDeckModal={() =>
-                  setGenerateModal({ open: true, mode: 'flashcards', sourceText: null })
-                }
-                onStartReview={(deck) => setActiveDeck(deck)}
-                onDeleteDeck={handleDeleteDeck}
-                onGenerateBothFromLectures={() =>
-                  setGenerateModal({ open: true, mode: 'both', sourceText: null })
-                }
-              />
-              <WeakTopicsCard
                 analytics={analytics}
                 examDate={notebook.exam_date}
+                activeLecture={chatScopedLecture}
+                hasReadySources={hasReadySources}
+                isGenerating={isGeneratingStudy}
+                onOpenGenerateModal={(mode, topicTitle) =>
+                  setGenerateModal({
+                    open: true,
+                    mode,
+                    sourceText: null,
+                    initialTitle: topicTitle || '',
+                  })
+                }
+                onStartQuiz={(quiz) => setActiveQuiz(quiz)}
+                onStartReview={(deck) => setActiveDeck(deck)}
+                onDeleteQuiz={handleDeleteQuiz}
+                onDeleteDeck={handleDeleteDeck}
+                onDeleteStudySet={handleDeleteStudySet}
                 onUpdateExamDate={handleUpdateExamDate}
               />
-            </aside>
+            </div>
           )}
         </div>
       </main>
@@ -596,7 +609,10 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
           lectures={lectures}
           activeLectureId={activeLectureId}
           sourceText={generateModal.sourceText}
-          onClose={() => setGenerateModal({ open: false, mode: 'both', sourceText: null })}
+          initialTitle={generateModal.initialTitle}
+          onClose={() =>
+            setGenerateModal({ open: false, mode: 'both', sourceText: null, initialTitle: '' })
+          }
           onGenerate={handleGenerateStudy}
         />
       )}
