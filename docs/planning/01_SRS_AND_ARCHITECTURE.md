@@ -122,9 +122,9 @@ flowchart TB
         UI2["Level 2 UI: 3-Column Subject Workspace,<br/>Client pdf.js Slide Viewer & Study Studio"]
     end
 
-    subgraph L2["Layer 2: Orchestration & Fast CPU ML ($0 HF Spaces 16GB CPU / Render)"]
+    subgraph L2["Layer 2: Orchestration & Fast CPU ML ($0 Primary: HF Spaces 16GB CPU | Fallback: Render 512MB API-Embed Mode)"]
         API["FastAPI Stateless Gateway & JWT Auth Verifier"]
-        CPUML["Fast CPU ML Engine (<50ms):<br/>bge-small-en-v1.5 (384d) + MiniLM Cross-Encoder<br/>BKT + FSRS-6 + LightGBM/XGBoost + TreeSHAP"]
+        CPUML["Fast CPU ML Engine (<50ms on HF Spaces 16GB):<br/>bge-small-en-v1.5 (384d) + MiniLM Cross-Encoder<br/>BKT + FSRS-6 + LightGBM/XGBoost + TreeSHAP"]
         ROUTER["Swappable Heavy AI Router<br/>(AI_PROVIDER = api | custom_finetuned + 3s Circuit Breaker)"]
     end
 
@@ -152,7 +152,7 @@ flowchart TB
 ```
 
 1. **Layer 1 — Frontend & Client-Side Rendering (`$0` Vercel or Cloudflare Pages):** React 18 + TypeScript + Vite + Tailwind CSS single-page application. Renders uploaded PDFs directly in the browser via `pdf.js` using short-lived Supabase signed URLs, completely eliminating server-side full-page PNG generation and bandwidth bloat.
-2. **Layer 2 — Stateless API & Fast CPU ML Engine (`$0` Hugging Face Spaces Free CPU Tier [16 GB RAM, 2 vCPU] or Render Free Tier):** FastAPI backend verifying Supabase JWTs, orchestrating ingestion/RAG/coaching pipelines, and executing deterministic/lightweight CPU models locally in memory: `BAAI/bge-small-en-v1.5` (384-d query/chunk embeddings), `cross-encoder/ms-marco-MiniLM-L-6-v2` reranking, FSRS-6 scheduling, BKT updates, and LightGBM + TreeSHAP mastery inference (<50 ms).
+2. **Layer 2 — Stateless API & Fast CPU ML Engine (`$0` Primary: Hugging Face Spaces Free CPU [16 GB RAM, 2 vCPU]; Fallback: Render Free Tier [512 MB RAM]):** **Hugging Face Spaces Free CPU (16 GB RAM, 2 vCPU)** serves as the **primary host**, running the FastAPI gateway alongside in-memory CPU ML inference (`BAAI/bge-small-en-v1.5` 384-d embeddings, `cross-encoder/ms-marco-MiniLM-L-6-v2` reranking, FSRS-6, BKT, and LightGBM + TreeSHAP in `<50 ms`). **Render Free Tier (512 MB RAM)** is designated strictly as a **lightweight fallback host** operating with externalized embedding and reranking APIs (keeping container RSS `<450 MB` in alignment with `NFR-3`).
 3. **Layer 3 — All-in-One Auth, Relational/Vector DB & Object Storage (`$0` Supabase Free Tier):** Manages Email/Password + Google OAuth authentication, stores all 14 multi-tenant tables in PostgreSQL with `pgvector` `halfvec(384)` HNSW and native `tsvector` GIN full-text search, enforces `auth.uid() = user_id` Row-Level Security on every table, and hosts raw PDFs plus cropped WebP diagrams inside the private `lecture-assets` Storage bucket.
 4. **Layer 4 — Swappable Heavy AI Layer (`AI_PROVIDER=api | custom_finetuned`):** Decouples heavy VLM/LLM inference behind a unified internal provider interface:
    - **`AI_PROVIDER=api` (Everyday Multi-User Mode):** Routes Vision extraction, RAG synthesis, Global Coach reasoning, and Studio generation to free-tier cloud endpoints (Google Gemini API free tier, Groq, or OpenRouter free models).
@@ -160,14 +160,16 @@ flowchart TB
 
 ### 6.3 `$0` Free-Tier Engineering Guardrails
 
-To guarantee reliable operation within strict free-tier quotas across multi-user evaluation and thesis defense demos, four hard architectural guardrails are enforced:
+To guarantee reliable operation within strict free-tier quotas across multi-user evaluation and thesis defense demos, six hard architectural guardrails are enforced:
 
 | Free-Tier Constraint | Hard Quota / Behavior | Concrete Architectural Guardrail in SmartStudy Cloud | Capacity & Headroom Math |
 | :--- | :--- | :--- | :--- |
 | **Supabase PostgreSQL Database Size** | **500 MB** max database size | 1. Store 384-d embeddings as `halfvec(384)` (16-bit float = **768 B/vector**) instead of `vector(1536)` float32 (6,144 B/vector — **8x memory reduction**).<br/>2. Compress old chat turns into `chat_sessions.rolling_summary`.<br/>3. Enforce `ON DELETE CASCADE` across all child entities. | ~2.2 KB/chunk (text + `tsvector` + `halfvec(384)` + HNSW/GIN overhead) supports **>150,000 chunks (~3,500+ full 40-slide lectures)** in <350 MB, leaving >150 MB for telemetry logs. |
 | **Supabase Private Storage (`lecture-assets`)** | **1 GB** max object storage | 1. Enforce **20 MB max PDF upload** (`file_size_bytes <= 20971520`).<br/>2. **Zero server-side slide PNGs**—browser renders pages via `pdf.js`.<br/>3. Filter repeating university logos (by PDF `xref` + normalized bounding-box signature) and encode only genuine diagrams as **WebP (`q=80`, ~35 KB/crop)**.<br/>4. Mandatory backend Storage cleanup when deleting lectures/notebooks. | Average 4 MB PDF + 12 WebP figures (~0.42 MB) = **~4.42 MB/lecture**, supporting **~220+ full STEM lectures** concurrently within 1 GB. |
-| **Backend Free-Tier Cold Starts** | Sleep after idle window (Render ~15 min / HF Spaces ~48 hr) | 1. Frontend fires an immediate non-blocking `GET /api/health` wake-up probe on initial app mount (even before login completes).<br/>2. Displays an honest, non-intrusive **"Waking up cloud AI engine (~10–25s on idle cold start)..."** status banner if latency exceeds 1.5s.<br/>3. Lazy-loads CPU ONNX/quantized models with cached weights inside container image. | Warm requests respond in **<150 ms**; idle cold starts recover transparently during login without silent UI freezes or failed fetches. |
+| **Backend Free-Tier Cold Starts** | Sleep after idle window (HF Spaces ~48 hr / Render ~15 min) | 1. Frontend fires an immediate non-blocking `GET /api/v1/health` wake-up probe on initial app mount (even before login completes).<br/>2. Displays an honest, non-intrusive **"Waking up cloud AI engine (~10–25s on idle cold start)..."** status banner if latency exceeds 1.5s.<br/>3. Lazy-loads CPU ONNX/quantized models with cached weights inside container image. | Warm requests respond in **<150 ms**; idle cold starts recover transparently during login without silent UI freezes or failed fetches. |
 | **On-Demand Kaggle / Colab GPU Worker Availability** | Ephemeral sessions (max 9–12 hr session, 30 hr/wk quota) | 1. FastAPI AI Router wraps `custom_finetuned` tunnel calls in a **3-second health/connect circuit breaker**.<br/>2. If the GPU tunnel is offline, timed out, or returns HTTP 5xx, the router **automatically falls back to `AI_PROVIDER=api`** for that request and logs `"fallback_triggered": true`. | **0% user-facing downtime** when Kaggle/Colab notebooks are stopped outside scheduled live fine-tuned demos or benchmarks. |
+| **Free Cloud AI API Rate Limits (`HTTP 429`)** | Burst RPM/TPM throttling during multi-figure `C1` ingestion | Sequential/throttled VLM figure batching with exponential backoff + jitter and automatic provider rotation across free-tier pools (`Gemini` $\rightarrow$ `Groq` $\rightarrow$ `OpenRouter`). | Prevents mid-lecture `C1` ingestion failures on figure-dense STEM slide decks without manual retries. |
+| **Supabase 7-Day Inactivity Auto-Pause** | Free-tier Supabase projects pause after 7 days of zero DB traffic | Operational pre-demo and pre-sprint readiness verification via `GET /api/v1/health` (probing DB liveness so any paused instance is resumed ahead of scheduled testing or defense demos). | Eliminates surprise database pause errors during live evaluations, usability sessions, and thesis defense. |
 
 ---
 
@@ -227,6 +229,7 @@ Every functional requirement is uniquely numbered and mapped to formal Use Cases
 - **FR-6.1:** After any new `interaction_logs` event, the Mastery Engine (`C5`) shall recompute `topic_mastery` for affected topics using a **Two-Tier Predictor**:
   - **Cold-Start Tier (`attempts_count < 5`):** Combines Bayesian Knowledge Tracing (`bkt_mastery`) with mean FSRS retrievability (`fsrs_avg_retrievability`) (`predictor_source = 'bkt_coldstart'`) (`UC-11`).
   - **Trained ML Tier (`attempts_count >= 5`):** Runs CPU inference on a trained Gradient Boosted Decision Tree model (LightGBM/XGBoost) over engineered behavioral features (rolling accuracy by Bloom level, normalized `response_time_ms` z-score, FSRS stability/lapses, time-since-practice, and prerequisite mastery) to output `ml_weakness_prob` (`predictor_source = 'ml_model'`) (`UC-11`).
+  - **Smooth Handoff Blending (`attempts_count` 4–6):** Linearly interpolates `effective_mastery_pct` between the BKT/FSRS estimate and the LightGBM prediction across attempts `4–6` (paired with an explicit UI model-transition badge) so a student's displayed mastery percentage never jumps abruptly at `attempts_count = 5`.
 - **FR-6.2:** Every topic prediction shall generate human-readable feature attributions stored in `shap_reasons_json` (e.g., *"High lapse rate on application-level questions (+24% risk)"*, *"11 days since last practice causing memory decay (+18% risk)"*) and classify `status` into `'unassessed'`, `'weak'`, `'building'`, or `'strong'` (`UC-11`).
 - **FR-6.3:** Using `topic_dependencies`, when a `prerequisite_topic_key` is classified as `'weak'`, the engine shall propagate a weighted risk penalty (`confidence`-scaled) to dependent downstream topics' `priority_score` and surface foundational remediation first (`UC-12`).
 
@@ -253,21 +256,21 @@ Every functional requirement is uniquely numbered and mapped to formal Use Cases
 | **NFR-4** | **Reliability & Graceful AI Fallback** | • Automatic circuit-breaker fallback from `custom_finetuned` GPU worker tunnel to `api` mode within **$\le 3.0\text{ s}$** upon connection error, timeout, or HTTP 5xx, achieving **$\ge 99.5\%$** logical request completion independent of Kaggle/Colab session uptime.<br/>• Idempotent notification insertion guaranteeing **0 duplicate alerts** per `dedupe_key`. | Chaos test shutting down the Kaggle/Colab tunnel mid-session during live RAG and Quiz requests. |
 | **NFR-5** | **AI Grounding & Explainability** | • Unsupported factual claim rate in Subject RAG Tutor: **< 5%** on closed-syllabus evaluation benchmarks (enforced by Cross-Encoder Anti-Hallucination Gate).<br/>• **100%** of `'weak'` and `'building'` topic predictions accompanied by at least top-3 structured human-readable SHAP factors. | Human + LLM-as-a-Judge faithfulness rubric audit and contract schema assertion on `shap_reasons_json`. |
 | **NFR-6** | **Modularity & Model Agnosticism** | • Switching `AI_PROVIDER` between `api` (Gemini / Groq / OpenRouter) and `custom_finetuned` (QLoRA GPU tunnel) shall require **zero frontend changes** and **zero database migrations**, configured solely via environment variables. | Automated contract test running identical `C1`–`C4` test payloads against Mock, API, and Custom Tunnel adapters. |
-| **NFR-7** | **Usability & HCI Responsiveness** | • First-time user registration + 4-step onboarding completion: **< 90 seconds**.<br/>• Free-tier backend wake-up feedback banner displayed automatically if initial `/api/health` exceeds **1.5 seconds**.<br/>• Desktop-first 3-column workspace (`1280px+`) with responsive collapsible drawers on tablets/laptops (`768px–1279px`) and WCAG 2.1 AA text contrast ($\ge 4.5:1$). | Timed usability walkthrough with 10+ university students outside the development team. |
+| **NFR-7** | **Usability & HCI Responsiveness** | • First-time user registration + 4-step onboarding completion: **< 90 seconds**.<br/>• Free-tier backend wake-up feedback banner displayed automatically if initial `GET /api/v1/health` exceeds **1.5 seconds**.<br/>• Desktop-first 3-column workspace (`1280px+`) with responsive collapsible drawers on tablets/laptops (`768px–1279px`) and WCAG 2.1 AA text contrast ($\ge 4.5:1$). | Timed usability walkthrough with 10+ university students outside the development team. |
 
 ---
 
 ## 10. Verified Seed References (IEEE Style)
 
-> **Editorial Integrity Note:** Only verified foundational references underpinning SmartStudy Cloud's retrieval, embedding, fine-tuning, spaced-repetition, knowledge-tracing, and explainable-ML modules are listed below. Any publication metadata detail (exact page range, volume/issue, or DOI) requiring final library verification prior to thesis printing is explicitly marked `[VERIFY]`.
+> **Editorial Integrity Note:** Only verified foundational references underpinning SmartStudy Cloud's retrieval, embedding, fine-tuning, spaced-repetition, knowledge-tracing, and explainable-ML modules are included below.
 
 [1] P. Lewis, E. Perez, A. Piktus, F. Petroni, V. Karpukhin, N. Goyal, H. Küttler, M. Lewis, W.-t. Yih, T. Rocktäschel, S. Riedel, and D. Kiela, "Retrieval-augmented generation for knowledge-intensive NLP tasks," in *Advances in Neural Information Processing Systems (NeurIPS)*, vol. 33, pp. 9459–9474, 2020.
 
-[2] S. Robertson and H. Zaragoza, "The probabilistic relevance framework: BM25 and beyond," *Foundations and Trends in Information Retrieval*, vol. 3, no. 4, pp. 333–389, 2009. [DOI: `10.1561/1500000019` — `[VERIFY]`]
+[2] S. Robertson and H. Zaragoza, "The probabilistic relevance framework: BM25 and beyond," *Foundations and Trends in Information Retrieval*, vol. 3, no. 4, pp. 333–389, 2009.
 
-[3] S. Xiao, Z. Liu, P. Zhang, and N. Muennighoff, "C-Pack: Packaged resources to advance general Chinese embedding," *arXiv preprint arXiv:2309.07597*, 2023. *(Foundational technical report introducing the BAAI General Embedding / BGE model family; also check SIGIR 2024 camera-ready proceedings `[VERIFY]`.)*
+[3] S. Xiao, Z. Liu, P. Zhang, and N. Muennighoff, "C-Pack: Packaged resources to advance general Chinese embedding," *arXiv preprint arXiv:2309.07597*, 2023.
 
-[4] J. Johnson, M. Douze, and H. Jégou, "Billion-scale similarity search with GPUs," *IEEE Transactions on Big Data*, vol. 7, no. 3, pp. 535–547, 2021 (early access 2019). [DOI: `10.1109/TBDATA.2019.2921572` — `[VERIFY]`]
+[4] J. Johnson, M. Douze, and H. Jégou, "Billion-scale similarity search with GPUs," *IEEE Transactions on Big Data*, vol. 7, no. 3, pp. 535–547, 2021 (early access 2019).
 
 [5] R. Nogueira and K. Cho, "Passage re-ranking with BERT," *arXiv preprint arXiv:1901.04085*, 2019.
 
@@ -277,12 +280,12 @@ Every functional requirement is uniquely numbered and mapped to formal Use Cases
 
 [8] C. Piech, J. Bassen, J. Huang, S. Ganguli, M. Sahami, L. J. Guibas, and J. Sohl-Dickstein, "Deep knowledge tracing," in *Advances in Neural Information Processing Systems (NeurIPS)*, vol. 28, pp. 505–513, 2015.
 
-[9] J. Ye, J. Su, and Y. Cao, "A stochastic shortest path algorithm for optimizing spaced repetition scheduling," in *Proc. 28th ACM SIGKDD Conference on Knowledge Discovery and Data Mining (KDD)*, pp. 4381–4390, 2022. [DOI: `10.1145/3534678.3539081` — `[VERIFY]`]
+[9] J. Ye, J. Su, and Y. Cao, "A stochastic shortest path algorithm for optimizing spaced repetition scheduling," in *Proc. 28th ACM SIGKDD Conference on Knowledge Discovery and Data Mining (KDD)*, pp. 4381–4390, 2022.
 
 [10] S. M. Lundberg and S.-I. Lee, "A unified approach to interpreting model predictions," in *Advances in Neural Information Processing Systems (NeurIPS)*, vol. 30, pp. 4765–4774, 2017.
 
 [11] G. Ke, Q. Meng, T. Finley, T. Wang, W. Chen, W. Ma, Q. Ye, and T.-Y. Liu, "LightGBM: A highly efficient gradient boosting decision tree," in *Advances in Neural Information Processing Systems (NeurIPS)*, vol. 30, pp. 3146–3154, 2017.
 
-[12] Y. Choi, Y. Lee, D. Shin, J. Cho, S. Park, S. Lee, J. Baek, C. Bae, B. Kim, and J. Heo, "EdNet: A large-scale hierarchical dataset in education," in *Proc. Artificial Intelligence in Education (AIED)*, Lecture Notes in Computer Science, Springer, 2020, `[VERIFY volume and page numbers]`. (Preprint *arXiv:1912.03072*).
+[12] Y. Choi, Y. Lee, D. Shin, J. Cho, S. Park, S. Lee, J. Baek, C. Bae, B. Kim, and J. Heo, "EdNet: A large-scale hierarchical dataset in education," in *Proc. Artificial Intelligence in Education (AIED)*, Cham, Switzerland: Springer, 2020 (preprint *arXiv:1912.03072*).
 
-[13] M. Feng, N. Heffernan, and K. Koedinger, "Addressing the assessment challenge with an online system that tutors as it assesses," *User Modeling and User-Adapted Interaction*, vol. 19, no. 3, pp. 243–266, 2009. [DOI: `10.1007/s11257-009-9063-7` — `[VERIFY]`]
+[13] M. Feng, N. Heffernan, and K. Koedinger, "Addressing the assessment challenge with an online system that tutors as it assesses," *User Modeling and User-Adapted Interaction*, vol. 19, no. 3, pp. 243–266, 2009.

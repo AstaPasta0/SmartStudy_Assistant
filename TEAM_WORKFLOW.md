@@ -1,63 +1,52 @@
-# SmartStudy Safe Team GitHub Workflow
+# Team Git & Folder Workflow
 
 Repository: `https://github.com/AstaPasta0/SmartStudy_Assistant`
 
-> **Branch Protection Active:** The `main` branch is protected by a GitHub Ruleset (`protect-main`) so it always stays stable and demo-ready. Collaborators push their changes on a **feature branch** and open a **Pull Request** into `main` for review.
+`main` is protected by the `protect-main` GitHub ruleset. Do all work on a feature branch and merge through a Pull Request.
 
 ---
 
-## 1. Can Syncing Delete Your Progress? (Safety Guarantees)
-- **Your uploaded PDFs, chats, quizzes, SQLite database (`data/`), and `.env`:** Permanently excluded by `.gitignore`. `git pull` and `git push` **never touch or overwrite them**.
-- **Your uncommitted code edits:** Before running `Pull`, `sync.bat` (`git_sync.py`) automatically saves a timestamped safety backup (`smartstudy-backup-pre-pull-...`) in Git stash.
-  - If pulling hits a conflict, the rebase aborts cleanly and restores your edits automatically — you never get stuck in a broken Git state.
-  - If re-applying your edits overlaps with a teammate's change, your original backup stays safely preserved and can be restored anytime via **`sync.bat` -> Option 5 (Recover / Restore a Safety Backup)**.
-- **Accidental file deletions:** If a commit would delete tracked files, `git_sync.py` stops, lists every file, and requires typing `YES` before committing.
+## 1. Daily Sync (`sync.bat` / `git_sync.py`)
+
+Requires Python 3.10+ (standard library only — no packages needed).
+
+- **Interactive menu:** Double-click `sync.bat` on Windows, or run `python3 git_sync.py` on macOS/Linux.
+  - **Option 1 (Pull):** Stashes uncommitted local edits automatically before pulling and re-applies them cleanly. If a conflict occurs, the rebase aborts safely and your backup remains restorable via **Option 5**.
+  - **Option 3 (Branch):** Create or switch to a feature branch using `<pod>/<role>-<short-slug>`:
+    - Docs / Slides: `docs/seminar1-slides`
+    - AI Pod (`AI-1`..`AI-4`): `ai/AI-1-logo-filter`, `ai/AI-4-lightgbm-shap`
+    - Platform Pod (`ENG-1`..`ENG-5`): `eng/ENG-2-supabase-rls`, `eng/ENG-3-onboarding-ui`
+  - **Option 2 (Verify, Commit & Push):** Blocks `.env*` secrets, virtualenvs, model weights, and files >25 MB, asks for `YES` confirmation if tracked files are deleted, pushes your branch, and prints the direct GitHub PR link.
+- **Downloaded as a ZIP?** Run `sync.bat` -> **Option 1** for a direct ZIP update without Git, or **Option 2** (once Git is installed) to convert the folder into a full Git clone in-place.
 
 ---
 
-## 2. Downloaded as ZIP vs. Git Clone (`sync.bat` Works for Both!)
-- **Downloaded ZIP (Option A in README):** Double-click **`sync.bat`** → **Option 1** to pull the latest code directly from GitHub without even needing Git installed (old files are safely backed up to `.smartstudy_backups/`, and `data/`, `.env`, and `.venv` are never touched). If Git is installed, **Option 2** upgrades your ZIP folder into a full Git clone in-place.
-- **Cloned with Git (Option B — Recommended for Contributors):** Full Pull, Feature Branch, Push, and PR workflow below.
+## 2. Folder Ownership (Zero Merge Conflicts)
+
+Stay inside your assigned folder boundary on feature PRs:
+
+| Role | Owned Directories |
+| :--- | :--- |
+| **`AI-1`** | `ai_research/c1_vision/`, `cloud_backend/ai/c1_vision/` |
+| **`AI-2`** | `ai_research/c2_rag/`, `cloud_backend/ai/c2_rag/` |
+| **`AI-3`** | `ai_research/c3_c4_studio_coach/`, `cloud_backend/ai/c3_coach/`, `cloud_backend/ai/c4_studio/` |
+| **`AI-4`** | `ai_research/c5_mastery/`, `cloud_backend/ai/c5_mastery/` |
+| **`ENG-1`** | `cloud_backend/core/`, `cloud_backend/providers/`, `cloud_backend/routers/` |
+| **`ENG-2`** | `supabase/migrations/`, `cloud_backend/repositories/` |
+| **`ENG-3`** | `cloud_frontend/src/features/level1_dashboard/` |
+| **`ENG-4`** | `cloud_frontend/src/features/level2_workspace/` |
+| **`ENG-5`** | `cloud_frontend/src/features/analytics/`, `tests/`, `.github/workflows/` |
+
+**Shared Contract Files:** Changes to `docs/planning/02_SUPABASE_SCHEMA.sql`, `docs/planning/03_API_AND_AI_CONTRACTS.md`, `cloud_backend/schemas/`, or `cloud_frontend/src/types/` require review from **ENG-1** + **one AI Pod Lead** so schemas never drift across pods.
 
 ---
 
-## 3. For Teammates: Clone, Pull & Open a Pull Request
-1. **First-time setup:**
-   ```bash
-   git clone https://github.com/AstaPasta0/SmartStudy_Assistant.git
-   cd SmartStudy_Assistant
-   ```
-   Launch with **`start.bat`** (Windows) or **`python3 launch.py`** (macOS / Linux).
-2. **Pull latest updates before starting work:**
-   - Double-click **`sync.bat`** (Windows) or run **`python3 git_sync.py`** (macOS / Linux) -> **Option 1 (Pull latest updates)**.
-   - Next time you open **`start.bat`**, any newly added Python or Node dependencies install automatically.
-3. **Create a feature branch & push for review (required by `protect-main`):**
-   - Pick **Option 3 (Create or Switch Feature Branch)** — e.g., `feat/stage0-lora`, `feat/stage2-lora`, or `feat/ui-polish` *(even if you forget and stay on `main`, Option 2 will remind you and let you branch off before committing)*.
-   - Pick **Option 2 (Verify, Commit & Push)** when ready. It runs the fast backend + TypeScript check, pushes your branch, and prints a direct GitHub link to open your **Pull Request** into `main`.
+## 3. Never Commit to Git
 
----
+Blocked by `.gitignore` and `git_sync.py`:
+- `.env` and `.env.*` files (only `.env.example` templates are allowed)
+- `.venv/`, `node_modules/`, `dist/`, `.vercel/`, `.wrangler/`, `supabase/.temp/`
+- Model checkpoints (`.safetensors`, `.bin`, `.pt`, `.pth`, `.onnx`, `.gguf` — store weights on Hugging Face Hub)
+- Raw benchmark datasets or archive dumps (`*.zip`, `*.tar.gz`, `ai_research/**/datasets/`, `ai_research/**/outputs/`)
 
-## 4. For the Lead Maintainer (`AstaPasta0`)
-As repository admin (bypassing `protect-main` if enabled), you can push directly to `main` via standard Git or the guarded 1-line CLI:
-
-```powershell
-# Standard Git flow (after running stress_test.py --quick)
-git status
-git add .
-git commit -m "Describe your update"
-git push
-
-# Or 1-line guarded push (runs --quick test, checks large/forbidden files, safely rebases & pushes)
-python git_sync.py push "Describe your update"
-```
-
----
-
-## 5. Clean Stage Ownership (Zero Merge Conflicts)
-- **Stage 0 (PDF Router & Vision):** `backend/services/stage0_pdf.py` + `backend/adapters/stage0_vision_lora/`
-- **Stage 1 (Hybrid RAG & Reranker):** `backend/services/stage1_rag.py`
-- **Stage 2 (4-Option MCQs & Flashcards):** `backend/services/stage2_quiz.py` + `backend/adapters/stage2_quiz_lora/`
-- **Stage 3 (BKT + FSRS Math):** `backend/services/stage3_math.py`
-- **Frontend UI:** `frontend/src/pages/` and `frontend/src/components/`
-
-> **Never committed (auto-blocked by `.gitignore`):** `backend/.venv/`, `frontend/node_modules/`, `frontend/dist/`, `data/`, `.cache/`, `.env`, `*.zip`, and `.safetensors`/`.pt` weights.
+*(Note: `.pptx` and `.pdf` files inside `docs/presentation/` and `docs/planning/` ARE tracked normally as long as each file stays under the 25 MB pre-push cap.)*

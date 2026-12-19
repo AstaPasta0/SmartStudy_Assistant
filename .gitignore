@@ -1,32 +1,53 @@
-# Python virtual environments & caches
-backend/.venv/
+# Python virtual environments, bytecode & test/lint caches
 .venv/
+venv/
+cloud_backend/.venv/
+ai_research/.venv/
 __pycache__/
 *.py[cod]
 *.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
 
-# Frontend dependencies & build outputs
-frontend/node_modules/
-frontend/dist/
+# Frontend dependencies, build outputs & cloud deploy caches
+node_modules/
+dist/
+cloud_frontend/node_modules/
+cloud_frontend/dist/
+.vercel/
+.wrangler/
 
-# Local runtime storage, SQLite WAL files, uploaded PDFs, slide caches, backups & secrets
-data/
-.cache/
-.smartstudy_backups/
+# Secrets & local environment files (allow .env.example templates)
 .env
+.env.*
+!.env.example
+!**/.env.example
+
+# Local sync backups, scratch caches, Supabase CLI temp state & local DBs
+.smartstudy_backups/
+.cache/
+supabase/.temp/
+supabase/.branches/
 *.db
 *.db-wal
 *.db-shm
 *.sqlite3
 
-# Downloaded patch zips & large model binaries
+# Archives, large model weights & offline AI dataset/output dumps
+# (Note: .pdf and .pptx in docs/ are intentionally NOT ignored)
 *.zip
-backend/adapters/**/*.safetensors
-backend/adapters/**/*.bin
+*.tar.gz
+*.safetensors
+*.bin
 *.pt
 *.pth
+*.onnx
+*.gguf
+ai_research/**/datasets/
+ai_research/**/outputs/
 
-# OS & IDE files
+# OS & IDE metadata
 .DS_Store
 Thumbs.db
 .vscode/
