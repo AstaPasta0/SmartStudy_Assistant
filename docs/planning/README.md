@@ -10,7 +10,7 @@
 
 This `docs/planning/` directory serves as our 9-person team's **Single Source of Truth** for two tightly coupled milestones:
 
-1. **Academic Defense & Thesis Book:** Provides directly reusable tables, problem formulations, SMART metrics, verified IEEE citations, UI wireframes, and 19 high-resolution rendered diagram figures in [`docs/figures/`](../figures/) aligned 1-to-1 with all **13 required university presentation sections**.
+1. **Academic Defense & Thesis Book:** Provides directly reusable tables, problem formulations, SMART metrics, verified IEEE citations, UI wireframes, and 19 high-resolution rendered diagram figures in [`docs/figures/`](../figures/) aligned with the **14 sections of our 39-slide university presentation**, including Preliminary Results from the `v0.1` prototype.
 2. **Phase-3 Greenfield Cloud Rebuild:** Freezes all **14 PostgreSQL + `pgvector` RLS tables**, all **5 Interlocked AI JSON Contracts (`C1`–`C5`)**, `/api/v1/*` REST routes, and non-overlapping folder boundaries. During Phase 2 planning, the `v0.1` local prototype remains untouched in the repo root; at the start of **Phase 3**, `v0.1` will be archived under Git tag `v0.1-prototype` so all 9 teammates execute a clean, zero-conflict greenfield cloud build from scratch.
 
 ---
@@ -25,7 +25,7 @@ This `docs/planning/` directory serves as our 9-person team's **Single Source of
 | `SS-PLAN-02` | [`02_SUPABASE_SCHEMA.sql`](./02_SUPABASE_SCHEMA.sql) | Complete 14-table PostgreSQL + `pgvector` DDL blueprint (`halfvec(384)` HNSW, `tsvector` GIN, composite B-trees), universal `auth.uid() = user_id` RLS policies, `handle_new_user()` trigger, and private `lecture-assets` Storage + mandatory cascade cleanup specification. |
 | `SS-PLAN-03` | [`03_API_AND_AI_CONTRACTS.md`](./03_API_AND_AI_CONTRACTS.md) | Frozen request/response JSON schemas for `C1` (Vision), `C2` (Hybrid Subject RAG + Gate), `C3` (Global Study Coach), `C4` (Unified Bloom MCQ + FSRS-6 Studio), and `C5` (Two-Tier Mastery + TreeSHAP + `dedupe_key` Triage Alerts), `/api/v1/*` REST catalog, and 3s GPU fallback protocol. |
 | `SS-PLAN-04` | [`04_TEAM_WORKFLOW_AND_GANTT.md`](./04_TEAM_WORKFLOW_AND_GANTT.md) | 9-Person Pod Charter (`AI-1`..`AI-4`, `ENG-1`..`ENG-5`), presentation/folder ownership, `v0.1-prototype` tag & greenfield transition rule, Git PR rules, 5-gate Definition of Done, and 6-Phase Gantt Schedule (Markdown + Mermaid `gantt`). |
-| `SS-PLAN-05` | [`05_UI_UX_AND_AI_EVAL_PLAN.md`](./05_UI_UX_AND_AI_EVAL_PLAN.md) | HCI principles, 4-Screen UI/UX wireframes & empty/cold-start states, Zero-Leakage AI/ML Fine-Tuning & Evaluation Matrix across all 4 AI modules (`C1`–`C5`), and the Master 13-Section Presentation Map. |
+| `SS-PLAN-05` | [`05_UI_UX_AND_AI_EVAL_PLAN.md`](./05_UI_UX_AND_AI_EVAL_PLAN.md) | HCI principles, 4-Screen UI/UX wireframes & empty/cold-start states, Zero-Leakage AI/ML Fine-Tuning & Evaluation Matrix across all 4 AI modules (`C1`–`C5`), the Master 14-Section Presentation Map (39 slides), and Preliminary Results from the `v0.1` prototype (Q&A, quiz and flashcard cases, with recorded and sample cases marked). |
 
 ### 2.2 Rendered Architecture, UML, DFD, Wireframe & Gantt Figures (`docs/figures/`)
 
@@ -53,23 +53,28 @@ This `docs/planning/` directory serves as our 9-person team's **Single Source of
 
 ---
 
-## 3. Master 13-Section University Presentation Map
+## 3. Master 14-Section University Presentation Map (39 Slides)
 
-| Sec # | Presentation Slide Deck Section | Exact Source File(s) & Sections | Presenting Pod Lead(s) |
-| :---: | :--- | :--- | :--- |
-| **1** | **Introduction** | [`01_SRS_AND_ARCHITECTURE.md`](./01_SRS_AND_ARCHITECTURE.md) (§1) | `ENG-3` |
-| **2** | **Problem Definition** | [`01_SRS_AND_ARCHITECTURE.md`](./01_SRS_AND_ARCHITECTURE.md) (§2 `P1`–`P4`) | `AI-1`, `AI-2` |
-| **3** | **Main Objectives** | [`01_SRS_AND_ARCHITECTURE.md`](./01_SRS_AND_ARCHITECTURE.md) (§3 `O1`–`O5`) + [`05_UI_UX_AND_AI_EVAL_PLAN.md`](./05_UI_UX_AND_AI_EVAL_PLAN.md) (§2) | `AI-3`, `AI-4` |
-| **4** | **Related Works** | [`01_SRS_AND_ARCHITECTURE.md`](./01_SRS_AND_ARCHITECTURE.md) (§4 `v0.1` Post-Mortem + §5 Feature Matrix & Gap Analysis) | `ENG-1`, `AI-2` |
-| **5** | **Proposed System** | [`01_SRS_AND_ARCHITECTURE.md`](./01_SRS_AND_ARCHITECTURE.md) (§6.1) + [`docs/figures/00_proposed_system.png`](../figures/00_proposed_system.png) + [`03_API_AND_AI_CONTRACTS.md`](./03_API_AND_AI_CONTRACTS.md) (§1–§2) + [`05_UI_UX_AND_AI_EVAL_PLAN.md`](./05_UI_UX_AND_AI_EVAL_PLAN.md) (§2) | `AI-1`..`AI-4` |
-| **6** | **System Architecture** | [`01_SRS_AND_ARCHITECTURE.md`](./01_SRS_AND_ARCHITECTURE.md) (§6.2–§6.3) + [`docs/figures/01_system_architecture.png`](../figures/01_system_architecture.png) + [`02_SUPABASE_SCHEMA.sql`](./02_SUPABASE_SCHEMA.sql) | `ENG-1`, `ENG-2` |
-| **7** | **Software Process Model** | [`01_SRS_AND_ARCHITECTURE.md`](./01_SRS_AND_ARCHITECTURE.md) (§7) + [`docs/figures/02_process_model.png`](../figures/02_process_model.png) + [`04_TEAM_WORKFLOW_AND_GANTT.md`](./04_TEAM_WORKFLOW_AND_GANTT.md) (§1–§2) | `ENG-5` |
-| **8** | **Functional Requirements** | [`01_SRS_AND_ARCHITECTURE.md`](./01_SRS_AND_ARCHITECTURE.md) (§8 `FR-1`..`FR-8`) | `ENG-3`, `ENG-4` |
-| **9** | **Non-Functional Requirements** | [`01_SRS_AND_ARCHITECTURE.md`](./01_SRS_AND_ARCHITECTURE.md) (§9 `NFR-1`..`NFR-7`) | `ENG-2`, `ENG-5` |
-| **10** | **UML & Structured Analysis Diagrams** | [`docs/figures/03_use_case.png`](../figures/03_use_case.png) through [`docs/figures/10f_dfd_l1_mastery.png`](../figures/10f_dfd_l1_mastery.png) (All 14 UML/ERD/DFD Figures) | `ENG-1`, `ENG-2`, `ENG-4` |
-| **11** | **UI/UX Design** | [`05_UI_UX_AND_AI_EVAL_PLAN.md`](./05_UI_UX_AND_AI_EVAL_PLAN.md) (§1 HCI + 4 Screens + Empty/Cold-Start States) + [`docs/figures/12_ui_wireframes.png`](../figures/12_ui_wireframes.png) | `ENG-3`, `ENG-4`, `ENG-5` |
-| **12** | **Gantt Chart** | [`04_TEAM_WORKFLOW_AND_GANTT.md`](./04_TEAM_WORKFLOW_AND_GANTT.md) (§3) + [`docs/figures/11_gantt_chart.png`](../figures/11_gantt_chart.png) | `ENG-5` |
-| **13** | **References** | [`01_SRS_AND_ARCHITECTURE.md`](./01_SRS_AND_ARCHITECTURE.md) (§10 Verified IEEE Seed Bibliography) | `AI-4` |
+The deck is [`SmartStudy_Project1_Presentation.pptx`](../presentation/SmartStudy_Project1_Presentation.pptx). Slides 1–3 are the title, team and agenda, slides 4–38 cover the 14 sections below, and slide 39 is the official MUST `THANK YOU` slide.
+
+> **Before presenting:** slides 31–36 need the team's `v0.1` screenshots, and 7 of the 10 test cases are editable samples to replace with live output. See [`05_UI_UX_AND_AI_EVAL_PLAN.md`](./05_UI_UX_AND_AI_EVAL_PLAN.md) §4.1.
+
+| Sec # | Presentation Slide Deck Section | Slides | Exact Source File(s) & Sections | Presenting Pod Lead(s) |
+| :---: | :--- | :---: | :--- | :--- |
+| **1** | **Introduction** | 4 | [`01_SRS_AND_ARCHITECTURE.md`](./01_SRS_AND_ARCHITECTURE.md) (§1) | `ENG-3` |
+| **2** | **Problem Definition** | 5 | [`01_SRS_AND_ARCHITECTURE.md`](./01_SRS_AND_ARCHITECTURE.md) (§2 `P1`–`P4`) | `AI-1`, `AI-2` |
+| **3** | **Main Objectives** | 6 | [`01_SRS_AND_ARCHITECTURE.md`](./01_SRS_AND_ARCHITECTURE.md) (§3 `O1`–`O5`) + [`05_UI_UX_AND_AI_EVAL_PLAN.md`](./05_UI_UX_AND_AI_EVAL_PLAN.md) (§2) | `AI-3`, `AI-4` |
+| **4** | **Related Works** | 7–9 | [`01_SRS_AND_ARCHITECTURE.md`](./01_SRS_AND_ARCHITECTURE.md) (§4 `v0.1` Post-Mortem + §5 Feature Matrix & Gap Analysis) | `ENG-1`, `AI-2` |
+| **5** | **Proposed System** | 10–11 | [`01_SRS_AND_ARCHITECTURE.md`](./01_SRS_AND_ARCHITECTURE.md) (§6.1) + [`docs/figures/00_proposed_system.png`](../figures/00_proposed_system.png) + [`03_API_AND_AI_CONTRACTS.md`](./03_API_AND_AI_CONTRACTS.md) (§1–§2) + [`05_UI_UX_AND_AI_EVAL_PLAN.md`](./05_UI_UX_AND_AI_EVAL_PLAN.md) (§2) | `AI-1`..`AI-4` |
+| **6** | **System Architecture** | 12 | [`01_SRS_AND_ARCHITECTURE.md`](./01_SRS_AND_ARCHITECTURE.md) (§6.2–§6.3) + [`docs/figures/01_system_architecture.png`](../figures/01_system_architecture.png) + [`02_SUPABASE_SCHEMA.sql`](./02_SUPABASE_SCHEMA.sql) | `ENG-1`, `ENG-2` |
+| **7** | **Software Process Model** | 13 | [`01_SRS_AND_ARCHITECTURE.md`](./01_SRS_AND_ARCHITECTURE.md) (§7) + [`docs/figures/02_process_model.png`](../figures/02_process_model.png) + [`04_TEAM_WORKFLOW_AND_GANTT.md`](./04_TEAM_WORKFLOW_AND_GANTT.md) (§1–§2) | `ENG-5` |
+| **8** | **Functional Requirements** | 14 | [`01_SRS_AND_ARCHITECTURE.md`](./01_SRS_AND_ARCHITECTURE.md) (§8 `FR-1`..`FR-8`) | `ENG-3`, `ENG-4` |
+| **9** | **Non-Functional Requirements** | 15 | [`01_SRS_AND_ARCHITECTURE.md`](./01_SRS_AND_ARCHITECTURE.md) (§9 `NFR-1`..`NFR-7`) | `ENG-2`, `ENG-5` |
+| **10** | **UML & Structured Analysis Diagrams** | 16–29 | [`docs/figures/03_use_case.png`](../figures/03_use_case.png) through [`docs/figures/10f_dfd_l1_mastery.png`](../figures/10f_dfd_l1_mastery.png) (All 14 UML/ERD/DFD Figures) | `ENG-1`, `ENG-2`, `ENG-4` |
+| **11** | **UI/UX Design** | 30 | [`05_UI_UX_AND_AI_EVAL_PLAN.md`](./05_UI_UX_AND_AI_EVAL_PLAN.md) (§1 HCI + 4 Screens + Empty/Cold-Start States) + [`docs/figures/12_ui_wireframes.png`](../figures/12_ui_wireframes.png) | `ENG-3`, `ENG-4`, `ENG-5` |
+| **12** | **Preliminary Results (`v0.1` Prototype)** | 31–36 | [`05_UI_UX_AND_AI_EVAL_PLAN.md`](./05_UI_UX_AND_AI_EVAL_PLAN.md) (§4 Preliminary Results) + [`01_SRS_AND_ARCHITECTURE.md`](./01_SRS_AND_ARCHITECTURE.md) (§4 `v0.1` Post-Mortem) | *To be assigned* |
+| **13** | **Gantt Chart** | 37 | [`04_TEAM_WORKFLOW_AND_GANTT.md`](./04_TEAM_WORKFLOW_AND_GANTT.md) (§3) + [`docs/figures/11_gantt_chart.png`](../figures/11_gantt_chart.png) | `ENG-5` |
+| **14** | **References** | 38 | [`01_SRS_AND_ARCHITECTURE.md`](./01_SRS_AND_ARCHITECTURE.md) (§10 Verified IEEE Seed Bibliography) | `AI-4` |
 
 ---
 

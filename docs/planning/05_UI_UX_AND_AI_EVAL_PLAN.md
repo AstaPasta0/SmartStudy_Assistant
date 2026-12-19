@@ -1,7 +1,7 @@
-# SmartStudy Cloud AI Platform — UI/UX Design Plan, AI/ML Evaluation Blueprint & 13-Section Presentation Map
+# SmartStudy Cloud AI Platform — UI/UX Design Plan, AI/ML Evaluation Blueprint, Presentation Map & Preliminary Results
 
 **Document ID:** `SS-PLAN-05`  
-**Version:** `1.0 (Pass 1 — Presentation Section 11, Section 12 & Master Cross-Reference)`  
+**Version:** `1.0 (Pass 1 — Presentation Section 11, Section 12 Preliminary Results & Master Cross-Reference)`  
 **Stack Context:** React 18 + TypeScript + Vite + Tailwind CSS (`$0` Vercel/Cloudflare Pages) • Client-Side `pdf.js` • Kaggle 30 hr/wk Free GPU Training  
 
 ---
@@ -121,7 +121,7 @@ SmartStudy Cloud's interface is engineered around five cognitive ergonomics and 
 
 ---
 
-## 2. AI/ML Fine-Tuning & Quantitative Evaluation Blueprint (Presentation Section 12)
+## 2. AI/ML Fine-Tuning & Quantitative Evaluation Blueprint (Presentation Sections 3 & 5)
 
 ### 2.1 Methodological Rigor & Zero-Leakage Protocol
 All machine learning and retrieval experiments enforce four scientific controls before reporting results in our thesis book:
@@ -148,22 +148,193 @@ Benchmarking **LightGBM/XGBoost** directly against **Deep Knowledge Tracing (LST
 
 ---
 
-## 3. Master 13-Section Graduation Presentation & Thesis Map
+## 3. Master 14-Section Graduation Presentation & Thesis Map (39 Slides)
 
-Our team's presentation slides and thesis chapters pull directly from the 5 core planning documents in `docs/planning/` and the 19 rendered high-resolution figures in [`docs/figures/`](../figures/):
+Our team's presentation slides and thesis chapters pull directly from the 5 core planning documents in `docs/planning/` and the 19 rendered high-resolution figures in [`docs/figures/`](../figures/). The deck [`SmartStudy_Project1_Presentation.pptx`](../presentation/SmartStudy_Project1_Presentation.pptx) has **39 slides**: the title, team and agenda slides (1–3), the 14 sections below (4–38), and the official MUST `THANK YOU` slide (39).
 
-| Sec # | Required Presentation Section | Primary Source File(s) in `docs/` | Exact Section / Content Reference | Status |
-| :---: | :--- | :--- | :--- | :---: |
-| **1** | **Introduction** | `01_SRS_AND_ARCHITECTURE.md` | **§1** (Academic motivation, STEM multimodal context, Two-Tier Personalized AI Learning OS value proposition) | **Complete** |
-| **2** | **Problem Definition** | `01_SRS_AND_ARCHITECTURE.md` | **§2** (4 verifiable student problems `P1`–`P4`: slide blindness, hallucinations, static practice, course silos) | **Complete** |
-| **3** | **Main Objectives** | `01_SRS_AND_ARCHITECTURE.md`<br/>`05_UI_UX_AND_AI_EVAL_PLAN.md` | **§3** (SMART objectives `O1`–`O5`) + **§2** (Quantitative AI/ML benchmark thresholds across `C1`–`C5`) | **Complete** |
-| **4** | **Related Works** | `01_SRS_AND_ARCHITECTURE.md` | **§4** (`v0.1` Local $\rightarrow$ `$0` Cloud Pivot Post-Mortem) + **§5** (NotebookLM/ChatPDF/Anki/Quizlet/ChatGPT matrix & gap analysis) | **Complete** |
-| **5** | **Proposed System** | `01_SRS_AND_ARCHITECTURE.md`<br/>[`docs/figures/00_proposed_system.png`](../figures/00_proposed_system.png)<br/>`03_API_AND_AI_CONTRACTS.md`<br/>`05_UI_UX_AND_AI_EVAL_PLAN.md` | **§6.1** (Level-1/Level-2 Shared Student Brain + [`00_proposed_system.png`](../figures/00_proposed_system.png)) + **§1–§2** (5 Interlocked AI Contracts `C1`–`C5`) + **§2** (AI Fine-Tuning & Eval Plan) | **Complete** |
-| **6** | **System Architecture** | `01_SRS_AND_ARCHITECTURE.md`<br/>[`docs/figures/01_system_architecture.png`](../figures/01_system_architecture.png)<br/>`02_SUPABASE_SCHEMA.sql` | **§6.2–§6.3** (4-Layer `$0` Cloud Stack & 500MB/1GB/Cold-Start/3s-Fallback guardrails) + **14-Table PostgreSQL/`pgvector` RLS Schema** | **Complete** |
-| **7** | **Software Process Model** | `01_SRS_AND_ARCHITECTURE.md`<br/>[`docs/figures/02_process_model.png`](../figures/02_process_model.png)<br/>`04_TEAM_WORKFLOW_AND_GANTT.md` | **§7** (Agile Iterative 2-Week Sprints + 5-Step Spec-First Vibe Coding workflow) + **§1–§2** (9-Person Pod Charter, PR rules & DoD) | **Complete** |
-| **8** | **Functional Requirements** | `01_SRS_AND_ARCHITECTURE.md` | **§8** (`FR-1` through `FR-8` with numbered sub-requirements traceable to `UC-01`..`UC-16`) | **Complete** |
-| **9** | **Non-Functional Requirements** | `01_SRS_AND_ARCHITECTURE.md` | **§9** (`NFR-1` through `NFR-7`: `<50ms` CPU ML, 100% RLS, `$0` quotas, `<=3s` auto-fallback, `<5%` hallucination rate) | **Complete** |
-| **10** | **UML & Structured Analysis Diagrams** | [`docs/figures/03_use_case.png`](../figures/03_use_case.png) through [`docs/figures/10f_dfd_l1_mastery.png`](../figures/10f_dfd_l1_mastery.png) | **All 14 UML/ERD/DFD Figures:** [`03_use_case.png`](../figures/03_use_case.png), [`04a_sequence_tutor.png`](../figures/04a_sequence_tutor.png), [`04b_sequence_mastery.png`](../figures/04b_sequence_mastery.png), [`05_activity_diagram.png`](../figures/05_activity_diagram.png), [`06_class_diagram.png`](../figures/06_class_diagram.png), [`07_erd.png`](../figures/07_erd.png), [`08_context_diagram.png`](../figures/08_context_diagram.png), [`09_dfd_l0.png`](../figures/09_dfd_l0.png), [`10a_dfd_l1_auth.png`](../figures/10a_dfd_l1_auth.png), [`10b_dfd_l1_vision.png`](../figures/10b_dfd_l1_vision.png), [`10c_dfd_l1_rag.png`](../figures/10c_dfd_l1_rag.png), [`10d_dfd_l1_coach.png`](../figures/10d_dfd_l1_coach.png), [`10e_dfd_l1_studio.png`](../figures/10e_dfd_l1_studio.png), [`10f_dfd_l1_mastery.png`](../figures/10f_dfd_l1_mastery.png) | **Complete** |
-| **11** | **UI/UX Design** | `05_UI_UX_AND_AI_EVAL_PLAN.md`<br/>[`docs/figures/12_ui_wireframes.png`](../figures/12_ui_wireframes.png) | **§1** (HCI principles, 4-Screen layout & component breakdown, [`12_ui_wireframes.png`](../figures/12_ui_wireframes.png), honest empty states, free-tier cold-start wake-up banner) | **Complete** |
-| **12** | **Gantt Chart** | `04_TEAM_WORKFLOW_AND_GANTT.md`<br/>[`docs/figures/11_gantt_chart.png`](../figures/11_gantt_chart.png) | **§3** (Master 6-Phase Schedule in Markdown Table, Mermaid `gantt`, and rendered [`11_gantt_chart.png`](../figures/11_gantt_chart.png)) | **Complete** |
-| **13** | **References** | `01_SRS_AND_ARCHITECTURE.md` | **§10** (13 verified foundational IEEE references: Lewis, Robertson, Xiao, Johnson, Nogueira, Hu, Corbett, Piech, Ye, Lundberg, Ke, Choi, Feng) | **Complete** |
+| Sec # | Required Presentation Section | Slides | Primary Source File(s) in `docs/` | Exact Section / Content Reference | Status |
+| :---: | :--- | :---: | :--- | :--- | :---: |
+| **1** | **Introduction** | 4 | `01_SRS_AND_ARCHITECTURE.md` | **§1** (Academic motivation, STEM multimodal context, Two-Tier Personalized AI Learning OS value proposition) | **Complete** |
+| **2** | **Problem Definition** | 5 | `01_SRS_AND_ARCHITECTURE.md` | **§2** (4 verifiable student problems `P1`–`P4`: slide blindness, hallucinations, static practice, course silos) | **Complete** |
+| **3** | **Main Objectives** | 6 | `01_SRS_AND_ARCHITECTURE.md`<br/>`05_UI_UX_AND_AI_EVAL_PLAN.md` | **§3** (SMART objectives `O1`–`O5`) + **§2** (Quantitative AI/ML benchmark thresholds across `C1`–`C5`) | **Complete** |
+| **4** | **Related Works** | 7–9 | `01_SRS_AND_ARCHITECTURE.md` | **§4** (`v0.1` Local $\rightarrow$ `$0` Cloud Pivot Post-Mortem) + **§5** (NotebookLM/ChatPDF/Anki/Quizlet/ChatGPT matrix & gap analysis) | **Complete** |
+| **5** | **Proposed System** | 10–11 | `01_SRS_AND_ARCHITECTURE.md`<br/>[`docs/figures/00_proposed_system.png`](../figures/00_proposed_system.png)<br/>`03_API_AND_AI_CONTRACTS.md`<br/>`05_UI_UX_AND_AI_EVAL_PLAN.md` | **§6.1** (Level-1/Level-2 Shared Student Brain + [`00_proposed_system.png`](../figures/00_proposed_system.png)) + **§1–§2** (5 Interlocked AI Contracts `C1`–`C5`) + **§2** (AI Fine-Tuning & Eval Plan) | **Complete** |
+| **6** | **System Architecture** | 12 | `01_SRS_AND_ARCHITECTURE.md`<br/>[`docs/figures/01_system_architecture.png`](../figures/01_system_architecture.png)<br/>`02_SUPABASE_SCHEMA.sql` | **§6.2–§6.3** (4-Layer `$0` Cloud Stack & 500MB/1GB/Cold-Start/3s-Fallback guardrails) + **14-Table PostgreSQL/`pgvector` RLS Schema** | **Complete** |
+| **7** | **Software Process Model** | 13 | `01_SRS_AND_ARCHITECTURE.md`<br/>[`docs/figures/02_process_model.png`](../figures/02_process_model.png)<br/>`04_TEAM_WORKFLOW_AND_GANTT.md` | **§7** (Agile Iterative 2-Week Sprints + 5-Step Spec-First Vibe Coding workflow) + **§1–§2** (9-Person Pod Charter, PR rules & DoD) | **Complete** |
+| **8** | **Functional Requirements** | 14 | `01_SRS_AND_ARCHITECTURE.md` | **§8** (`FR-1` through `FR-8` with numbered sub-requirements traceable to `UC-01`..`UC-16`) | **Complete** |
+| **9** | **Non-Functional Requirements** | 15 | `01_SRS_AND_ARCHITECTURE.md` | **§9** (`NFR-1` through `NFR-7`: `<50ms` CPU ML, 100% RLS, `$0` quotas, `<=3s` auto-fallback, `<5%` hallucination rate) | **Complete** |
+| **10** | **UML & Structured Analysis Diagrams** | 16–29 | [`docs/figures/03_use_case.png`](../figures/03_use_case.png) through [`docs/figures/10f_dfd_l1_mastery.png`](../figures/10f_dfd_l1_mastery.png) | **All 14 UML/ERD/DFD Figures:** [`03_use_case.png`](../figures/03_use_case.png), [`04a_sequence_tutor.png`](../figures/04a_sequence_tutor.png), [`04b_sequence_mastery.png`](../figures/04b_sequence_mastery.png), [`05_activity_diagram.png`](../figures/05_activity_diagram.png), [`06_class_diagram.png`](../figures/06_class_diagram.png), [`07_erd.png`](../figures/07_erd.png), [`08_context_diagram.png`](../figures/08_context_diagram.png), [`09_dfd_l0.png`](../figures/09_dfd_l0.png), [`10a_dfd_l1_auth.png`](../figures/10a_dfd_l1_auth.png), [`10b_dfd_l1_vision.png`](../figures/10b_dfd_l1_vision.png), [`10c_dfd_l1_rag.png`](../figures/10c_dfd_l1_rag.png), [`10d_dfd_l1_coach.png`](../figures/10d_dfd_l1_coach.png), [`10e_dfd_l1_studio.png`](../figures/10e_dfd_l1_studio.png), [`10f_dfd_l1_mastery.png`](../figures/10f_dfd_l1_mastery.png) | **Complete** |
+| **11** | **UI/UX Design** | 30 | `05_UI_UX_AND_AI_EVAL_PLAN.md`<br/>[`docs/figures/12_ui_wireframes.png`](../figures/12_ui_wireframes.png) | **§1** (HCI principles, 4-Screen layout & component breakdown, [`12_ui_wireframes.png`](../figures/12_ui_wireframes.png), honest empty states, free-tier cold-start wake-up banner) | **Complete** |
+| **12** | **Preliminary Results (`v0.1` Prototype)** | 31–36 | `05_UI_UX_AND_AI_EVAL_PLAN.md`<br/>`01_SRS_AND_ARCHITECTURE.md` | **§4** (how `v0.1` worked, 4 Q&A success cases, 2 failure cases with planned fixes, 2 quiz and 2 flashcard cases) + `01_SRS` **§4** (`v0.1` post-mortem) | **Screenshots and 7 sample cases pending** |
+| **13** | **Gantt Chart** | 37 | `04_TEAM_WORKFLOW_AND_GANTT.md`<br/>[`docs/figures/11_gantt_chart.png`](../figures/11_gantt_chart.png) | **§3** (Master 6-Phase Schedule in Markdown Table, Mermaid `gantt`, and rendered [`11_gantt_chart.png`](../figures/11_gantt_chart.png)) | **Complete** |
+| **14** | **References** | 38 | `01_SRS_AND_ARCHITECTURE.md` | **§10** (13 verified foundational IEEE references: Lewis, Robertson, Xiao, Johnson, Nogueira, Hu, Corbett, Piech, Ye, Lundberg, Ke, Choi, Feng) | **Complete** |
+
+**Preliminary Results slides (Section 12):**
+
+| Slide | Title | Cases Shown |
+| :---: | :--- | :--- |
+| **31** | Preliminary Results — v0.1 Prototype & Shift to Cloud | How `v0.1` worked, and 4 limitations with their Cloud v2.0 solutions |
+| **32** | Preliminary Results — Q&A Success Cases (I: ML & Robotics) | Case 1 (Machine Learning), Case 2 (Robotics) |
+| **33** | Preliminary Results — Q&A Success Cases (II: Compiler Design & OS) | Case 3 (Compiler Design), Case 4 (Operating Systems) |
+| **34** | Preliminary Results — Q&A Failure Cases & Cloud Improvements | Failure 1 (Machine Learning), Failure 2 (Robotics) |
+| **35** | Preliminary Results — Quiz Generation Cases (ML & Compiler Design) | Quiz 1 (Machine Learning), Quiz 2 (Compiler Design) |
+| **36** | Preliminary Results — Flashcard Generation Cases (Robotics & OS) | Flashcard 1 (Robotics), Flashcard 2 (Operating Systems) |
+
+---
+
+## 4. Preliminary Results (`v0.1` Local Prototype & Transition to Cloud)
+
+### 4.1 Evidence Status: What Is Recorded and What Is a Sample
+
+The archived `v0.1` database holds one real course, **Machine Learning**. Every Robotics, Compiler Design and Operating Systems case below is a placeholder written by hand to fix the layout. **Run each sample question in `v0.1` and replace the text and screenshot before presenting it as a result.**
+
+| Case | Course | Slide | Evidence |
+| :--- | :--- | :---: | :--- |
+| Q&A Success 1 | Machine Learning | 32 | **Recorded `v0.1` output** (shortened) |
+| Q&A Success 2 | Robotics | 32 | `[Editable Sample — Replace with Live v0.1 Output & Screenshot]` |
+| Q&A Success 3 | Compiler Design | 33 | `[Editable Sample — Replace with Live v0.1 Output & Screenshot]` |
+| Q&A Success 4 | Operating Systems | 33 | `[Editable Sample — Replace with Live v0.1 Output & Screenshot]` |
+| Q&A Failure 1 | Machine Learning | 34 | **Recorded `v0.1` output** (shortened) |
+| Q&A Failure 2 | Robotics | 34 | `[Editable Sample — Replace with Live v0.1 Output & Screenshot]` |
+| Quiz 1 | Machine Learning | 35 | **Recorded `v0.1` output** |
+| Quiz 2 | Compiler Design | 35 | `[Editable Sample — Replace with Live v0.1 Output & Screenshot]` |
+| Flashcard 1 | Robotics | 36 | `[Editable Sample — Replace with Live v0.1 Output & Screenshot]` |
+| Flashcard 2 | Operating Systems | 36 | `[Editable Sample — Replace with Live v0.1 Output & Screenshot]` |
+
+### 4.2 How `v0.1` Worked
+
+`v0.1` was a desktop prototype that ran fully on one laptop: a React interface, a local FastAPI server, a SQLite database, and AI models running on the student's own GPU. Four parts worked well enough to keep in the cloud design:
+
+1. **Three-column workspace:** lecture sources on the left, grounded chat and the slide viewer in the centre, and the study studio on the right. Clicking a citation opened the cited slide.
+2. **Local hybrid retrieval:** FAISS vector search (70% weight) combined with BM25 keyword search (30%), then a Cross-Encoder reranker. Questions scoring below a relevance threshold of 0.20 were refused instead of guessed.
+3. **Quiz and flashcard studio:** `Qwen3-VL-2B-Instruct`, the same model that read slide diagrams and answered questions, generated four-option questions and flashcards.
+4. **Early mastery tracking:** Bayesian Knowledge Tracing estimated mastery per topic, and FSRS-6 set review dates.
+
+**Recorded test data (Machine Learning course):** 8 lecture decks uploaded, of which 7 were processed (347 slides); 6 chat questions, of which 4 were answered and 2 refused by the relevance gate; 3 quizzes (15 questions, 10 of them distinct); 9 flashcards; and 5 tracked topics. This is a feasibility check on one course, not a benchmark. Quantitative evaluation follows the plan in Section 2.
+
+> *[Insert Figure: v0.1 Prototype — Local Workspace Overview Screenshot]*
+
+### 4.3 Why We Are Shifting to Cloud v2.0
+
+| `v0.1` Limitation on Student Laptops | Effect on Students | Cloud v2.0 Solution |
+| :--- | :--- | :--- |
+| **GPU memory:** the vision model, embeddings and reranker shared one 4–8 GB laptop GPU | Memory spilled into system RAM and slowed diagram analysis by 4x–10x | AI models run as cloud services behind a swappable provider, so no student GPU is needed |
+| **Setup friction:** CUDA, driver and PyTorch versions had to match each laptop | Students with thin laptops, Chromebooks or tablets were excluded | A web app that opens in any browser, with nothing to install |
+| **Large downloads:** about 4.5 GB of models before the first question | Slow first use, especially on campus or metered Wi-Fi | Models are hosted once and shared by every student |
+| **Single user:** data lived in one local SQLite file | No accounts, no sync between devices, and no view across courses | Multi-user PostgreSQL with row-level security, available on any device, and a shared learning profile across courses |
+
+The full post-mortem is in [`01_SRS_AND_ARCHITECTURE.md`](./01_SRS_AND_ARCHITECTURE.md) §4.
+
+### 4.4 Q&A Success Cases
+
+#### Case 1 — Machine Learning (recorded output)
+- **Course & lecture:** Machine Learning, Lecture 4, Slide 6 (K-fold cross-validation)
+- **Question:** "Explain the key concepts and any diagrams on Slide 6."
+- **Model response (shortened):** "The process involves splitting the dataset into K equal parts (folds) … with each fold serving as the validation set once. The average error across all K folds is computed: CV(λ) = (1/K) Σ errorₖ. The optimal hyperparameter λ* is chosen as the one that minimizes this average error."
+- **Citation:** Lecture 4, Slide 6
+- **Why it is good:** the steps, the formula and the role of λ* all match the source slide.
+
+> *[Insert Figure: v0.1 Prototype — ML Q&A Success Case Screenshot]*
+
+#### Case 2 — Robotics
+`[Editable Sample — Replace with Live v0.1 Output & Screenshot]`
+- **Course & lecture:** Robotics, Forward Kinematics (Denavit–Hartenberg convention)
+- **Question:** "What do the four DH parameters describe for each joint?"
+- **Model response:** "They describe each link-to-link transform: link length a, link twist α, link offset d and joint angle θ. For a revolute joint θ is the variable; for a prismatic joint it is d. Multiplying the joint transforms in order gives the end-effector pose."
+- **What a good answer needs:** all four parameters, and which one varies for each joint type.
+
+> *[Insert Figure: v0.1 Prototype — Robotics Q&A Success Case Screenshot]*
+
+#### Case 3 — Compiler Design
+`[Editable Sample — Replace with Live v0.1 Output & Screenshot]`
+- **Course & lecture:** Compiler Design, Lexical Analysis
+- **Question:** "How does a scanner use regular expressions and automata?"
+- **Model response:** "Each token pattern is written as a regular expression, converted to an NFA and then to an equivalent DFA. The scanner runs the DFA over the input and keeps the longest match. If two patterns match the same text, rule priority decides, so keywords are not read as identifiers."
+- **What a good answer needs:** the full chain from regular expression to DFA, plus the longest-match rule.
+
+> *[Insert Figure: v0.1 Prototype — Compiler Design Q&A Success Case Screenshot]*
+
+#### Case 4 — Operating Systems
+`[Editable Sample — Replace with Live v0.1 Output & Screenshot]`
+- **Course & lecture:** Operating Systems, Deadlocks
+- **Question:** "What four conditions must hold for a deadlock to occur?"
+- **Model response:** "Mutual exclusion, hold and wait, no preemption, and circular wait must all hold at the same time. Breaking any one of them prevents deadlock. For example, making every process request resources in a fixed order removes circular wait."
+- **What a good answer needs:** all four conditions, and the point that they must hold together.
+
+> *[Insert Figure: v0.1 Prototype — Operating Systems Q&A Success Case Screenshot]*
+
+### 4.5 Q&A Failure Cases and Planned Cloud v2.0 Fixes
+
+#### Failure 1 — Machine Learning: invented diagram (recorded output)
+- **Course & lecture:** Machine Learning, Lecture 1, Slide 6 (course prerequisites)
+- **Question:** "Explain the key concepts and any diagrams on Slide 6."
+- **Weak output (shortened):** "Slide 6 typically includes a diagram or flowchart … the diagram likely illustrates … a flowchart or tree diagram."
+- **What went wrong:** the slide is a plain list of three prerequisites with no diagram. The model listed them correctly, then guessed a figure because the question mentioned diagrams.
+- **Planned Cloud v2.0 fix:** the vision pipeline stores a cropped image for each real figure. The tutor describes only stored figures and shows the crop beside the answer; if a slide has none, it says so.
+
+> *[Insert Figure: v0.1 Prototype — ML Q&A Failure Case Screenshot]*
+
+#### Failure 2 — Robotics: misread formula
+`[Editable Sample — Replace with Live v0.1 Output & Screenshot]`
+- **Course & lecture:** Robotics, Forward Kinematics
+- **Question:** "Write the first row of the DH matrix on this slide."
+- **Weak output:** "[cos θ, sin θ cos α, sin θ sin α, a cos θ]"
+- **What went wrong:** the correct second entry is −sin θ cos α. The minus sign was lost when the formula was read from the slide image, which makes the whole transform wrong.
+- **Planned Cloud v2.0 fix:** layout-aware parsing keeps formulas as LaTeX, and a stronger cloud vision model reads the cropped matrix.
+
+> *[Insert Figure: v0.1 Prototype — Robotics Q&A Failure Case Screenshot]*
+
+#### Other weaknesses recorded in the Machine Learning data
+These are real outputs that are not on the slides. The first one can replace Failure 2 if the team cannot reproduce a Robotics failure, although both failures would then come from one course.
+
+| Recorded Behaviour | Why It Matters | Planned Cloud v2.0 Fix |
+| :--- | :--- | :--- |
+| "what gradient?" was refused with a relevance score of 0.10, although the uploaded Lecture 2 covers gradient descent | Short questions could be refused even when the answer is in the slides | Query rewriting turns a short question into a full one before searching |
+| "Which algorithm is used for classification in supervised learning?" offered Random Forest, K-Nearest Neighbor, Support Vector Machine and Naive Bayes, and accepted only Naive Bayes | All four are valid classifiers, so a correct student is marked wrong | Distractor filtering, plus the answerability check in Section 2.2 |
+| Two long answers stopped in the middle of a sentence | The 512-token answer limit cut off the explanation | Cloud models allow longer answers |
+
+### 4.6 Quiz Generation Cases
+
+#### Quiz 1 — Machine Learning, Lecture 3 (recorded output)
+**Which scenario describes underfitting?**
+- A. A model that uses a large number of features
+- B. A model that fits the data perfectly
+- C. A model that overfits the training data
+- **D. A model that is too simple to represent the true relationship between features and target values** (correct)
+
+**Rationale:** "Underfitting happens when the model lacks the capacity to learn the underlying patterns in the data."
+
+> *[Insert Figure: v0.1 Prototype — ML Quiz Case Screenshot]*
+
+#### Quiz 2 — Compiler Design, Top-Down Parsing
+`[Editable Sample — Replace with Live v0.1 Output & Screenshot]`
+
+**What must be removed from a grammar before building an LL(1) parser?**
+- A. Right recursion
+- **B. Left recursion** (correct)
+- C. Terminal symbols
+- D. The start symbol
+
+**Rationale:** A left-recursive rule makes a top-down parser expand the same rule forever without reading any input.
+
+> *[Insert Figure: v0.1 Prototype — Compiler Design Quiz Case Screenshot]*
+
+### 4.7 Flashcard Generation Cases
+
+#### Flashcard 1 — Robotics, Kinematics
+`[Editable Sample — Replace with Live v0.1 Output & Screenshot]`
+- **Front:** What is the difference between forward and inverse kinematics?
+- **Back:** Forward kinematics finds the end-effector pose from known joint values. Inverse kinematics finds the joint values that reach a desired pose, and it can have several solutions or none.
+- **Review focus:** recall the direction of each problem, and why inverse kinematics may not have a single answer.
+
+> *[Insert Figure: v0.1 Prototype — Robotics Flashcard Case Screenshot]*
+
+#### Flashcard 2 — Operating Systems, Virtual Memory
+`[Editable Sample — Replace with Live v0.1 Output & Screenshot]`
+- **Front:** What happens when a page fault occurs?
+- **Back:** The process accessed a page that is not in main memory. The operating system loads the page from disk, updates the page table, and restarts the interrupted instruction.
+- **Review focus:** recall the steps in order; a missed step brings the card back sooner.
+
+> *[Insert Figure: v0.1 Prototype — Operating Systems Flashcard Case Screenshot]*
+
+**Recorded scheduling behaviour (Machine Learning deck):** after one review, FSRS-6 scheduled the card "What is machine learning?" ten days later, and brought "What is simple linear regression?" back after one minute. The scheduler therefore already separated known cards from forgotten ones in `v0.1`.
